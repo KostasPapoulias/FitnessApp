@@ -40,5 +40,13 @@
     "@types/web-push": "^3.6.4",
     "tsx": "^4.7.0",
     "typescript": "^5.3.3"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.2": true,
+    "@prisma/engines@6.19.3": true,
+    "bcrypt@5.1.1": true,
+    "esbuild@0.27.4": true,
+    "fsevents@2.3.3": true,
+    "prisma@6.19.3": true
   }
 }
