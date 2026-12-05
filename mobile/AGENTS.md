@@ -45,7 +45,13 @@ Docs: https://docs.expo.dev/eas/index.md
 - **What this is:** the React Native port of `frontend/`. Read `frontend/AGENTS.md` for what can be reused and what has to be rewritten.
 - **Approach:** port one feature at a time (auth, then workout logging, then history, …) through the whole stack, instead of all screens first.
 - **Layout:** routes in `src/app/`. `src/services/` holds API calls, one file per backend area, mirroring `frontend/src/services`. `src/hooks/` and `src/components/` as usual. `src/config.ts` reads `EXPO_PUBLIC_API_URL`.
-- **Backend URL:** `EXPO_PUBLIC_API_URL` goes in `.env.local`. On a physical phone it must be the Mac's LAN IP (`http://<ip>:3001/api`), not `localhost`.
+- **Backend URL:** `EXPO_PUBLIC_API_URL` has **no `/api` suffix** (services add the path).
+  - Dev: set it in `.env.local`. It's either the Render URL, or the Mac's LAN IP (`http://<ip>:3001`) for a local backend. Never `localhost` on a phone.
+  - EAS builds: `.env.local` is gitignored and not uploaded, so the URL is set per profile in `eas.json`.
+  - Values are inlined at bundle time, so restart with `npx expo start -c` after changing them.
+- **Builds:**
+  - iOS: `npx expo run:ios --device`, built locally and signed with the free team set in `app.json` (`ios.appleTeamId`).
+  - Android APK: `npx eas-cli@latest build -p android --profile preview`.
 - **Testing on device:**
   - iPhone with **no paid Apple account**: Expo Go, or a dev build signed with a free Apple ID. Free signing expires after 7 days and allows 3 apps.
   - Android: an APK.
