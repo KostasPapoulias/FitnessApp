@@ -44,7 +44,18 @@ Docs: https://docs.expo.dev/eas/index.md
 
 - **What this is:** the React Native port of `frontend/`. Read `frontend/AGENTS.md` for what can be reused and what has to be rewritten.
 - **Approach:** port one feature at a time (auth, then workout logging, then history, …) through the whole stack, instead of all screens first.
-- **Layout:** routes in `src/app/`. `src/services/` holds API calls, one file per backend area, mirroring `frontend/src/services`. `src/hooks/` and `src/components/` as usual. `src/config.ts` reads `EXPO_PUBLIC_API_URL`.
+- **Layout (`src/`):**
+  - `app/`: routes.
+  - `services/`: API calls, one file per backend area, mirroring `frontend/src/services`. All of them go through `services/api.ts` (axios, base `${API_URL}/api`).
+  - `store/`: zustand stores, persisted with AsyncStorage.
+  - `i18n/` and `types/`: copied from `frontend/` unchanged, apart from a Hermes `Intl.PluralRules` fallback in i18n.
+  - `lib/`: helpers. `config.ts` reads `EXPO_PUBLIC_API_URL`.
+- **Auth:**
+  - The JWT lives in SecureStore via `lib/tokenStorage.ts`, which also keeps an in-memory copy so axios can read it synchronously.
+  - `useAuthStore.bootstrap()` runs once at launch. Until it finishes, `isBootstrapping` is true.
+  - A 401 (except from credential endpoints) calls `logout()` through `setUnauthorizedHandler`. Navigation then reacts to `isAuthenticated`, with no manual redirects.
+  - Network errors do **not** sign the user out.
+- **Styling:** NativeWind v4 (Tailwind 3). Use `className` on RN components. The theme in `tailwind.config.js` matches the web (`bg-dark-900`, `text-brand-teal`, `rounded-card`, …). `global.css` is imported only in `src/app/_layout.tsx`.
 - **Backend URL:** `EXPO_PUBLIC_API_URL` has **no `/api` suffix** (services add the path).
   - Dev: set it in `.env.local`. It's either the Render URL, or the Mac's LAN IP (`http://<ip>:3001`) for a local backend. Never `localhost` on a phone.
   - EAS builds: `.env.local` is gitignored and not uploaded, so the URL is set per profile in `eas.json`.
