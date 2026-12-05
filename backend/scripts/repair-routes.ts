@@ -6,7 +6,7 @@ const prisma = new PrismaClient()
  * One-off: re-joins run routes fragmented by an old simplify-before-segment
  * bug, only where the joined distance matches the logged one.
  *
- *   npx tsx repair-routes.ts <backup.json> [setId]
+ *   npx tsx scripts/repair-routes.ts <backup.json> [setId]
  * Writes nothing unless the backup file exists.
  */
 const COVERAGE_MIN = 0.9

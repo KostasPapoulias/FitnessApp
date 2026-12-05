@@ -9,8 +9,8 @@
 import 'dotenv/config'
 import OpenAI from 'openai'
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions'
-import { toolsForChatCompletions } from './src/services/ai-tools.service'
-import { AI_PERSONA } from './src/services/ai.service'
+import { toolsForChatCompletions } from '../src/services/ai-tools.service'
+import { AI_PERSONA } from '../src/services/ai.service'
 
 const NO_THINK = process.argv.includes('--no-think')
 const MAX_ROUNDS = 4

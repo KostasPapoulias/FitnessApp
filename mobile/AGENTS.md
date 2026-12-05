@@ -39,3 +39,16 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## SomaTrack specifics
+
+- **What this is:** the React Native port of `frontend/`. Read `frontend/AGENTS.md` for what can be reused and what has to be rewritten.
+- **Approach:** port one feature at a time (auth, then workout logging, then history, …) through the whole stack, instead of all screens first.
+- **Layout:** routes in `src/app/`. `src/services/` holds API calls, one file per backend area, mirroring `frontend/src/services`. `src/hooks/` and `src/components/` as usual. `src/config.ts` reads `EXPO_PUBLIC_API_URL`.
+- **Backend URL:** `EXPO_PUBLIC_API_URL` goes in `.env.local`. On a physical phone it must be the Mac's LAN IP (`http://<ip>:3001/api`), not `localhost`.
+- **Testing on device:**
+  - iPhone with **no paid Apple account**: Expo Go, or a dev build signed with a free Apple ID. Free signing expires after 7 days and allows 3 apps.
+  - Android: an APK.
+- **Expo Go limits:** maps (MapLibre), speech recognition, and native push need a development build.
+- **Ignored:** `example/` is the original Expo template, gitignored, for reference only.
+- **Who writes the code:** the developer is learning. Explain how things are wired, and keep patterns clean and consistent.
