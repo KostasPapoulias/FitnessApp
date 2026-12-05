@@ -16,6 +16,7 @@ export const en = {
   'common.fillAllFields': 'Please fill in all fields',
   'common.offline': 'Could not reach the server. Check your connection and try again.',
   'common.language': 'Language',
+  'common.comingSoon': 'Coming soon to the app',
 
   'unit.years': 'yrs',
   'unit.hours': '{n}h',

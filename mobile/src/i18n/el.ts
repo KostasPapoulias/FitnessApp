@@ -22,6 +22,7 @@ export const el: Record<MessageKey, string> = {
   'common.fillAllFields': 'Συμπλήρωσε όλα τα πεδία',
   'common.offline': 'Δεν υπάρχει σύνδεση με τον διακομιστή. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.',
   'common.language': 'Γλώσσα',
+  'common.comingSoon': 'Έρχεται σύντομα στην εφαρμογή',
 
   'unit.years': 'έτη',
   'unit.hours': '{n} ώρ.',
