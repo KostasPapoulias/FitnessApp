@@ -1,0 +1,51 @@
+# Render Blueprint: the SomaTrack API on Render's free plan.
+# Database is Supabase Postgres (DATABASE_URL), not a Render database.
+#
+# Free plan sleeps after 15 min idle; an external pinger hits /health/db every
+# ~10 min to keep it (and the Supabase project) awake. See backend/AGENTS.md.
+
+services:
+  - type: web
+    name: somatrack-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    # --include=dev: tsc and prisma's types are devDependencies, and npm skips
+    # them when NODE_ENV=production.
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    # Applies pending migrations on every deploy; a no-op when there are none.
+    startCommand: npx prisma migrate deploy && npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+
+      # ── Required ──
+      # Supabase → Connect → "Session pooler" URI (IPv4; Render has no IPv6,
+      # so the direct db.<ref>.supabase.co host does not work from here).
+      - key: DATABASE_URL
+        sync: false
+      # Render generates a random 256-bit value on first deploy.
+      - key: JWT_SECRET
+        generateValue: true
+
+      # ── Single instance: in-process schedulers are safe to run here ──
+      - key: NOTIFICATION_SCHEDULER_ENABLED
+        value: "true"
+
+      # ── AI coach (optional: coach answers 503 without a key) ──
+      - key: AI_PROVIDER
+        value: nvidia
+      - key: NVIDIA_API_KEY
+        sync: false
+
+      # ── Optional features ──
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAPTILER_API_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false

@@ -8,6 +8,7 @@ dotenv.config();
 
 // Logging and error reporting first, so failures during route wiring are reported.
 import { log } from './lib/logger';
+import prisma from './lib/prisma';
 // Imported for its side effect: registers the logger's Sentry sink
 import { flushErrorReports } from './lib/errorReporting';
 // Routes
@@ -80,6 +81,19 @@ app.use(
 // Health check
 app.get('/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', message: 'SomaTrack API is running' });
+});
+
+// Keep-alive target for the external pinger (cron-job.org, every ~10 min).
+// One request keeps both free tiers awake: Render's web service (sleeps after
+// 15 min idle) and the Supabase project (pauses after a week without queries).
+app.get('/health/db', async (_req: Request, res: Response) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: 'ok', db: 'ok' });
+  } catch (error) {
+    log.error('Health check: database unreachable', error);
+    res.status(503).json({ status: 'error', db: 'unreachable' });
+  }
 });
 
 // Backstop rate limit; mounted after /health so uptime checks are never throttled.

@@ -39,3 +39,11 @@ Env: copy `.env.example` to `.env`. Only `DATABASE_URL` and `JWT_SECRET` (32+ ch
 - **Express route order:** literal paths go before params (`/sessions/active` before `/sessions/:id`).
 - **Migrations:** schema changes always go through a migration. Never edit an applied migration.
 - **`scripts/`:** one-off and diagnostic scripts (backups, AI smoke tests, data repair). Run them with `npx tsx scripts/<name>.ts`. They're not part of the build.
+
+## Deployment
+
+- **API:** Render free plan, defined by the Blueprint in `/render.yaml` (`rootDir: backend`). On every deploy it runs `prisma migrate deploy` before `npm start`.
+- **Database:** Supabase Postgres. `DATABASE_URL` is the **Session pooler** URI. Don't use the direct `db.<ref>.supabase.co` host: it's IPv6-only, and Render can't reach it.
+- **Data API off:** Prisma creates its tables in `public`, without row-level security. The Supabase Data API (PostgREST) must stay **disabled** (Project Settings → Data API), or the tables are readable over REST.
+- **Keep-alive:** cron-job.org calls `GET /health/db` every 10 min. One query keeps both awake: Render sleeps after 15 min idle, and Supabase pauses after a week without queries.
+- **Seeding** is idempotent and runs from a laptop: `DATABASE_URL=<supabase> npx prisma db seed`.

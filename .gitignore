@@ -3,11 +3,10 @@ node_modules/
 .npm
 
 # Environment
+# Any .env file (.env, .env.local, .env.supabase, ...) except the template
 .env
-.env.local
-.env.*.local
-.env.production
-.env.prod
+.env.*
+!.env.example
 *.local
 
 # Build outputs
