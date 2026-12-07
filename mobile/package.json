@@ -20,6 +20,7 @@
     "expo-status-bar": "~58.0.5",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "expo-updates": "~58.0.23",
     "expo-web-browser": "~58.1.0",
     "nativewind": "^4.2.7",
     "react": "19.3.0",
@@ -43,10 +44,12 @@
   "scripts": {
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "ios:dev": "APP_VARIANT=development expo prebuild -p ios --clean && APP_VARIANT=development expo run:ios --device --no-build-cache",
+    "ios:release": "expo prebuild -p ios --clean && expo run:ios --device --configuration Release --no-build-cache",
+    "apk": "npx eas-cli@latest build -p android --profile preview",
+    "update": "npx eas-cli@latest update --channel preview --environment preview --message"
   },
   "private": true
 }

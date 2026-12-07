@@ -60,9 +60,10 @@ Docs: https://docs.expo.dev/eas/index.md
   - Dev: set it in `.env.local`. It's either the Render URL, or the Mac's LAN IP (`http://<ip>:3001`) for a local backend. Never `localhost` on a phone.
   - EAS builds: `.env.local` is gitignored and not uploaded, so the URL is set per profile in `eas.json`.
   - Values are inlined at bundle time, so restart with `npx expo start -c` after changing them.
-- **Builds:**
-  - iOS: `npx expo run:ios --device`, built locally and signed with the free team set in `app.json` (`ios.appleTeamId`).
-  - Android APK: `npx eas-cli@latest build -p android --profile preview`.
+- **Builds:** see `RELEASING.md`. In short:
+  - There are two app variants (`app.config.js`, picked with `APP_VARIANT`). **SomaTrack Dev** (`…somatrack.dev`) is Debug and loads code from Metro. **SomaTrack** is the standalone Release build / APK.
+  - Build them with `npm run ios:dev`, `npm run ios:release` and `npm run apk`. The iOS scripts run `prebuild --clean` and skip the build cache; don't swap in plain `expo run:ios`, which mixes up Debug and Release.
+  - JS-only changes reach the standalone apps through **EAS Update**: `npm run update -- "msg"` publishes to the `preview` channel. `runtimeVersion` is a fingerprint, so native changes need a rebuild. For published updates, `EXPO_PUBLIC_*` comes from the EAS `preview` environment, not `.env.local`.
 - **Testing on device:**
   - iPhone with **no paid Apple account**: Expo Go, or a dev build signed with a free Apple ID. Free signing expires after 7 days and allows 3 apps.
   - Android: an APK.
