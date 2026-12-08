@@ -1,0 +1,38 @@
+# What EAS Build leaves out of the upload (npm run apk). EAS packs the WHOLE
+# repository, not just mobile/, and when this file exists it is used INSTEAD
+# of .gitignore, so the usual ignores are repeated here. Keep this file
+# committed: without it the upload is ~25 MB (backend GIFs, frontend, pictures)
+# instead of ~2 MB, and slow connections drop it.
+
+# Not part of the app
+/backend/
+/frontend/
+/pictures/
+/route-backup.json
+/.github/
+
+# Dependencies and generated files (EAS installs and generates its own)
+node_modules/
+/mobile/ios/
+/mobile/android/
+/mobile/.expo/
+/mobile/dist/
+/mobile/example/
+dist/
+*.tsbuildinfo
+
+# Local env files: builds take EXPO_PUBLIC_* from eas.json / EAS environments
+.env
+.env.*
+!.env.example
+
+# Local notes and editor/OS files
+docs/
+TODO.md
+CLAUDE.local.md
+/mobile/FOUNDATIONS.md
+/mobile/RELEASING.md
+.claude/
+.vscode/
+.idea/
+.DS_Store

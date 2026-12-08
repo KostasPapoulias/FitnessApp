@@ -1,6 +1,7 @@
 import { Link } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { Pressable, RefreshControl, Text, useWindowDimensions, View } from 'react-native'
+import { ChevronRightIcon, HistoryListIcon, TrendingUpIcon } from '../../../components/icons'
 import { MuscleFatiguePopup } from '../../../components/muscle/MuscleFatiguePopup'
 import { BodySide, MuscleMap } from '../../../components/muscle/MuscleMap'
 import { Screen } from '../../../components/Screen'
@@ -28,7 +29,7 @@ const LEGEND = [
  * Home: greeting, readiness score, the muscle fatigue map, and what sleep did
  * to readiness.
  *
- * Not ported yet (their screens don't exist on mobile): the Progress link, the
+ * Not ported yet (their screens don't exist on mobile): the
  * "Finish your setup" card, and the tilt effect on the body (needs a motion
  * sensor package).
  */
@@ -89,12 +90,23 @@ export default function Home() {
         </View>
       </View>
 
-      <Link href="/history" asChild>
-        <Pressable className="mt-4 flex-row items-center gap-2 rounded-btn border border-dark-600 bg-dark-800 px-3 py-2.5 active:opacity-80">
-          <Text className="flex-1 text-xs font-semibold text-dark-100">{t('home.history')}</Text>
-          <Text className="text-sm text-dark-400">›</Text>
-        </Pressable>
-      </Link>
+      {/* Progress and History, side by side as on the web */}
+      <View className="mt-4 flex-row gap-2">
+        <Link href="/progress" asChild>
+          <Pressable className="flex-1 flex-row items-center gap-2 rounded-btn border border-dark-600 bg-dark-800 px-3 py-2.5 active:opacity-80">
+            <TrendingUpIcon className="h-4 w-4 text-brand-teal" />
+            <Text className="flex-1 text-xs font-semibold text-dark-100">{t('home.progress')}</Text>
+            <ChevronRightIcon className="h-3.5 w-3.5 text-dark-400" />
+          </Pressable>
+        </Link>
+        <Link href="/history" asChild>
+          <Pressable className="flex-1 flex-row items-center gap-2 rounded-btn border border-dark-600 bg-dark-800 px-3 py-2.5 active:opacity-80">
+            <HistoryListIcon className="h-4 w-4 text-brand-teal" />
+            <Text className="flex-1 text-xs font-semibold text-dark-100">{t('home.history')}</Text>
+            <ChevronRightIcon className="h-3.5 w-3.5 text-dark-400" />
+          </Pressable>
+        </Link>
+      </View>
 
       {/* Front / back toggle */}
       <View className="mt-5 flex-row self-center rounded-full border border-dark-600 bg-dark-800 p-0.5">

@@ -11,6 +11,7 @@ import { apiErrorMessage } from "../../lib/apiError";
 import {
   OnboardingAnswers, feetInchesToCm, lbToKg, onboardingService,
 } from "../../services/onboarding.service";
+import { CakeIcon, ScaleIcon, TargetIcon } from "../../components/icons";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useThemeColors } from "../../theme/useThemeColors";
 
@@ -324,19 +325,21 @@ function IntroStep({ name }: { name?: string }) {
       <Text className="mt-4 leading-relaxed text-dark-300">{t("onboarding.intro2")}</Text>
 
       <View className="mt-8 gap-3">
-        <IntroPoint text={t("onboarding.pointWeight")} />
-        <IntroPoint text={t("onboarding.pointAge")} />
-        <IntroPoint text={t("onboarding.pointGoal")} />
+        <IntroPoint icon={<ScaleIcon className={INTRO_ICON} />} text={t("onboarding.pointWeight")} />
+        <IntroPoint icon={<CakeIcon className={INTRO_ICON} />} text={t("onboarding.pointAge")} />
+        <IntroPoint icon={<TargetIcon className={INTRO_ICON} />} text={t("onboarding.pointGoal")} />
       </View>
     </View>
   );
 }
 
-/** A bullet. The web's SVG icons need react-native-svg (native) — a teal dot keeps this update-only. */
-function IntroPoint({ text }: { text: string }) {
+const INTRO_ICON = "h-5 w-5 text-brand-teal";
+
+/** A bullet with an icon, as on the web. */
+function IntroPoint({ icon, text }: { icon: ReactNode; text: string }) {
   return (
     <View className="flex-row items-start gap-3">
-      <View className="mt-1.5 h-2 w-2 rounded-full bg-brand-teal" />
+      <View className="mt-0.5">{icon}</View>
       <Text className="flex-1 text-sm leading-relaxed text-dark-300">{text}</Text>
     </View>
   );

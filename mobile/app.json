@@ -10,7 +10,10 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.kostaspapoulias.somatrack",
-      "appleTeamId": "7NXRXZR4WR"
+      "appleTeamId": "7NXRXZR4WR",
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -36,7 +39,45 @@
           "imageWidth": 76
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "SomaTrack uses your location to record the route, distance and pace of your runs.",
+          "locationAlwaysAndWhenInUsePermission": "SomaTrack uses your location in the background too, so a run keeps recording while the screen is off or another app is open.",
+          "locationAlwaysPermission": "SomaTrack uses your location in the background too, so a run keeps recording while the screen is off or another app is open.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false,
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#00D4AA"
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "SomaTrack uses motion data to tilt the body map with your phone."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "SomaTrack uses Face ID to unlock the app when app lock is on."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -51,6 +92,9 @@
       "eas": {
         "projectId": "1d300025-82c7-4a4a-9a4e-69c2cdffbcb5"
       }
+    },
+    "locales": {
+      "el": "./locales/el.json"
     }
   }
 }
