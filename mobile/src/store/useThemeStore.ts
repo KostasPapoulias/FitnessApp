@@ -8,7 +8,16 @@ export type ThemePreference = 'system' | 'light' | 'dark'
 interface ThemeStore {
   /** 'system' follows the phone's own light/dark setting */
   preference: ThemePreference
+  /**
+   * A choice waiting to be applied. <ThemeTransition> sees it, puts a
+   * snapshot of the current screen on top, calls commit() underneath, then
+   * fades the snapshot away. Not saved.
+   */
+  pending: ThemePreference | null
+  /** Asks for a theme change; it is applied mid-animation */
   setPreference: (preference: ThemePreference) => void
+  /** Applies `pending`. Called by <ThemeTransition> once the screen is covered */
+  commit: () => void
 }
 
 /**
@@ -30,17 +39,29 @@ const apply = (preference: ThemePreference) => colorScheme.set(preference)
  */
 export const useThemeStore = create<ThemeStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       preference: 'system',
+      pending: null,
+
       setPreference: (preference) => {
-        apply(preference)
-        set({ preference })
+        // Ignore taps on the current choice, and taps mid-animation
+        if (preference === get().preference || get().pending) return
+        set({ pending: preference })
+      },
+
+      commit: () => {
+        const { pending } = get()
+        if (!pending) return
+        apply(pending)
+        set({ preference: pending, pending: null })
       },
     }),
     {
       name: 'somatrack_theme',
       storage: createJSONStorage(() => AsyncStorage),
-      // On launch: apply the saved choice once it has been read back
+      // Only the choice is saved, not the animation state
+      partialize: (s) => ({ preference: s.preference }),
+      // On launch: apply the saved choice once it has been read back (no animation)
       onRehydrateStorage: () => (state) => apply(state?.preference ?? 'system'),
     }
   )

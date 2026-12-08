@@ -4,9 +4,11 @@ import { ThemePreference, useThemeStore } from '../store/useThemeStore'
 
 const OPTIONS: ThemePreference[] = ['system', 'light', 'dark']
 
-/** System / Light / Dark as a segmented control. Applies instantly, saved on the device. */
+/** System / Light / Dark as a segmented control. Saved on the device; the switch is animated by <ThemeTransition>. */
 export function ThemePicker() {
   const { t } = useT()
+  // Only the applied choice is highlighted: the highlight then moves as part
+  // of the crossfade, instead of jumping ahead of the screenshot
   const preference = useThemeStore((s) => s.preference)
   const setPreference = useThemeStore((s) => s.setPreference)
 

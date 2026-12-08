@@ -29,7 +29,9 @@ const palette = {
     teal: '#00D4AA',
     // Body map: recovered is calm and muted, warnings get brighter with fatigue
     fatigue: { recovered: '#0F7A66', moderate: '#F5A524', high: '#F0524F' },
-    body: { outline: '#3A3A3A', noData: '#2A2A2A' },
+    // silhouette: fills the gaps between muscles. On dark the gaps already
+    // blend into the page, so it is the page colour (no visible change)
+    body: { outline: '#3A3A3A', noData: '#2A2A2A', silhouette: '#111111' },
   },
   light: {
     neutral: {
@@ -49,7 +51,9 @@ const palette = {
     // page made the body look empty. A cool slate silhouette gives it weight,
     // and the teal is richer so recovered muscles read as colour, not grey.
     fatigue: { recovered: '#1FA387', moderate: '#F59E0B', high: '#E5484D' },
-    body: { outline: '#9AA1AC', noData: '#D4D8DE' },
+    // silhouette: the pale page showed through the gaps between muscles and
+    // made the body look hollow; this fills them so it reads as one solid figure
+    body: { outline: '#9AA1AC', noData: '#D4D8DE', silhouette: '#B7BDC7' },
   },
 }
 

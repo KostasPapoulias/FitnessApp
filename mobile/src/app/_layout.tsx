@@ -9,6 +9,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useAuthStore } from "../store/useAuthStore";
 import { useLocaleStore } from "../store/useLocaleStore";
 import { useThemeStore } from "../store/useThemeStore";
+import { ThemeTransition } from "../theme/ThemeTransition";
 import { useThemeColors } from "../theme/useThemeColors";
 
 // Keep the native splash up until we know which screen to show
@@ -76,6 +77,8 @@ export default function RootLayout() {
           <Stack.Screen name="(app)" />
         </Stack.Protected>
       </Stack>
+      {/* Last, so it covers everything during a light/dark switch */}
+      <ThemeTransition />
     </KeyboardProvider>
   );
 }

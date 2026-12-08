@@ -117,11 +117,9 @@ export default function Home() {
       {/* No fixed height: the map sizes itself (the female one is a bit
           taller), and the legend below moves with it */}
       <View className="mt-4 items-center">
-        {!loaded && isLoading ? (
-          <View className="w-[55%] rounded-2xl bg-dark-800" style={{ height: mapHeight }} />
-        ) : (
-          <MuscleMap side={side} gender={gender} height={mapHeight} />
-        )}
+        {/* Always the body: until fatigue arrives it is drawn in the no-data
+            grey and gently pulses, then the colours fill in */}
+        <MuscleMap side={side} gender={gender} height={mapHeight} loading={!loaded && !error} />
       </View>
 
       {/* Legend */}
