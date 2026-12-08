@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import {
-  BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View,
-} from "react-native";
+import { BackHandler, Platform, Pressable, ScrollView, Text, View } from "react-native";
+// Drop-in for RN's KeyboardAvoidingView that moves in sync with the keyboard
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   BirthDateField, DateParts, LIMITS, MIN_AGE, NumberField, num, resolveBirthDate, within,
@@ -130,7 +130,8 @@ export default function Onboarding() {
 
   return (
     <KeyboardAvoidingView
-      className="flex-1 bg-dark-900"
+      // style, not className: NativeWind only styles React Native's own components
+      style={{ flex: 1, backgroundColor: "#111111" }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <View className="flex-1 px-6" style={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }}>

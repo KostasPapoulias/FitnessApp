@@ -5,6 +5,7 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useAuthStore } from "../store/useAuthStore";
 import { useLocaleStore } from "../store/useLocaleStore";
 
@@ -52,7 +53,8 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <>
+    // Tracks the keyboard frame by frame, for the keyboard-aware components
+    <KeyboardProvider>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#111111" } }}>
         <Stack.Protected guard={!isAuthenticated}>
@@ -65,6 +67,6 @@ export default function RootLayout() {
           <Stack.Screen name="(app)" />
         </Stack.Protected>
       </Stack>
-    </>
+    </KeyboardProvider>
   );
 }

@@ -8,7 +8,7 @@ export function ComingSoon({ title }: { title: string }) {
   return (
     <Screen scroll>
       <Text className="text-3xl font-bold text-white">{title}</Text>
-      <View className="flex-1 items-center justify-center">
+      <View className="mt-24 items-center">
         <Text className="text-dark-300">{t('common.comingSoon')}</Text>
       </View>
     </Screen>

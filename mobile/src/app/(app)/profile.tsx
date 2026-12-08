@@ -36,8 +36,10 @@ export default function Profile() {
         </View>
       </View>
 
-      <View className="flex-1" />
-      <Button label={t("profile.signOut")} variant="secondary" onPress={() => void logout()} />
+      {/* Right after the settings (like iOS Settings), not pinned to the screen bottom */}
+      <View className="mt-8">
+        <Button label={t("profile.signOut")} variant="secondary" onPress={() => void logout()} />
+      </View>
     </Screen>
   );
 }
