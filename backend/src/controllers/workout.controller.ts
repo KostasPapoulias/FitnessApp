@@ -235,6 +235,8 @@ export const logSet = async (req: AuthRequest, res: Response) => {
                 madeReps: lift.madeReps,
                 start: lift.start ?? null,
                 receive: lift.receive ?? null,
+                // A reason only means something when a rep was missed
+                missReason: lift.madeReps < (reps ?? 0) ? (lift.missReason ?? null) : null,
               },
             })
           }

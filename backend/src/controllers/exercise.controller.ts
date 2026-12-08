@@ -71,6 +71,8 @@ export const getExercises = async (req: AuthRequest, res: Response): Promise<voi
         repUnit: exercise.repUnit,
         liftBase: exercise.liftBase,
         liftStyle: exercise.liftStyle,
+        // Family, role, preset start / receive, display name, default %
+        liftMeta: exercise.liftMeta,
         muscles: exercise.muscleLinks.map(ml => ({
           id: ml.muscleId,
           name: ml.muscle.name,

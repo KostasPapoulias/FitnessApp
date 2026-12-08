@@ -6,7 +6,7 @@ import { Button } from '../../../components/Button'
 import { useTabBarClearance } from '../../../components/workout/ContinueTray'
 import { MessageKey, useT } from '../../../i18n'
 import { apiErrorMessage } from '../../../lib/apiError'
-import { Experience, RECEIVE_LABEL, Receive, Start, variantKey } from '../../../lib/weightlifting'
+import { Experience, liftName, Receive, Start, variantKey } from '../../../lib/weightlifting'
 import { parseNumber } from '../../../lib/workout'
 import { useWeightliftingStore } from '../../../store/useWeightliftingStore'
 import { useThemeColors } from '../../../theme/useThemeColors'
@@ -17,16 +17,21 @@ const EXPERIENCES: { id: Experience; label: MessageKey; blurb: MessageKey }[] = 
   { id: 'advanced', label: 'level.advanced', blurb: 'wl.exp.advancedBlurb' },
 ]
 
-/** The records the setup asks for: the lift (by catalogue name) and its variant */
+/**
+ * The records the setup asks for, by catalogue name with the variant the
+ * record is kept under: the competition lifts, the power versions, and the
+ * strength maxes the pulls and squats are planned from.
+ */
 const FIELDS: { name: string; start: Start | null; receive: Receive | null }[] = [
   { name: 'Snatch', start: 'floor', receive: 'squat' },
   { name: 'Clean & Jerk', start: null, receive: null },
   { name: 'Clean', start: 'floor', receive: 'squat' },
   { name: 'Jerk', start: 'front', receive: 'split' },
-  { name: 'Snatch', start: 'floor', receive: 'power' },
-  { name: 'Clean', start: 'floor', receive: 'power' },
+  { name: 'Power Snatch', start: 'floor', receive: 'power' },
+  { name: 'Power Clean', start: 'floor', receive: 'power' },
   { name: 'Barbell Front Squat', start: null, receive: null },
   { name: 'Barbell Full Squat', start: null, receive: null },
+  { name: 'Barbell Deadlift', start: null, receive: null },
 ]
 const fieldKey = (f: { name: string; start: string | null; receive: string | null }) =>
   `${f.name}#${variantKey(f.start, f.receive)}`
@@ -134,28 +139,25 @@ export default function WeightliftingSetup() {
         <View className="overflow-hidden rounded-card border border-dark-600 bg-dark-800">
           {FIELDS.map((f, i) => {
             const key = fieldKey(f)
-            const id = idByName.get(f.name)
-            // An estimate as the placeholder: a starting point, never saved unless typed
-            const base = lifts.find((l) => l.id === id)?.liftBase
-            const max = base ? summary?.maxes[base] : undefined
-            const isPower = f.receive === 'power'
+            const lift = lifts.find((l) => l.id === idByName.get(f.name))
+            // An estimate as the placeholder on the lifts that define a max:
+            // a starting point, never saved unless typed
+            const max = lift?.liftMeta?.max && lift.liftBase ? summary?.maxes[lift.liftBase] : undefined
+            const label = lift ? liftName(lift) : f.name
             return (
               <View
                 key={key}
                 className={`flex-row items-center gap-3 px-4 py-2.5 ${i < FIELDS.length - 1 ? 'border-b border-dark-700' : ''}`}
               >
-                <Text className="flex-1 text-sm text-dark-100">
-                  {f.name}
-                  {isPower ? ` · ${t(RECEIVE_LABEL.power)}` : ''}
-                </Text>
+                <Text className="flex-1 text-sm text-dark-100">{label}</Text>
                 <TextInput
                   value={valueOf(key)}
                   onChangeText={(text) => setValues((v) => ({ ...v, [key]: text }))}
-                  placeholder={!isPower && max?.source === 'estimate' ? `~${max.weight}` : '—'}
+                  placeholder={max?.source === 'estimate' ? `~${max.weight}` : '—'}
                   placeholderTextColor={colors.neutral[400]}
                   keyboardType="decimal-pad"
                   maxLength={6}
-                  accessibilityLabel={f.name}
+                  accessibilityLabel={label}
                   className="w-20 rounded-btn border border-dark-600 bg-dark-700 px-3 py-2 text-right text-base font-bold text-dark-100"
                 />
               </View>

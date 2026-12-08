@@ -2,7 +2,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   Best, checkLiftOptions, computeBests, detectPrs, fillMaxes, isClassicVariant, knownMaxes,
-  LiftBase, LiftSetRow, restForPercent, setClaims, variantKey,
+  LiftInfo, LiftSetRow, restForPercent, setClaims, variantKey,
 } from './weightlifting.service'
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n))
@@ -98,10 +98,12 @@ describe('PR detection', () => {
 })
 
 describe('maxes', () => {
-  const lifts = new Map<string, { base: LiftBase; style: string | null }>([
-    ['snatch', { base: 'SNATCH', style: 'snatch' }],
-    ['cj', { base: 'CLEAN_AND_JERK', style: null }],
-    ['pull', { base: 'CLEAN', style: null }],
+  const lifts = new Map<string, LiftInfo>([
+    ['snatch', { base: 'SNATCH', style: 'snatch', definesMax: true }],
+    ['powerSnatch', { base: 'SNATCH', style: 'snatch', definesMax: false }],
+    ['cj', { base: 'CLEAN_AND_JERK', style: null, definesMax: true }],
+    ['pull', { base: 'CLEAN', style: null, definesMax: false }],
+    ['deadlift', { base: 'DEADLIFT', style: null, definesMax: true }],
   ])
   const best = (exerciseId: string, weight: number, variant = ''): Best =>
     ({ exerciseId, variant, reps: 1, weight, date: day(1), source: 'logged' })
@@ -111,17 +113,27 @@ describe('maxes', () => {
       best('snatch', 80, 'floor|squat'),
       best('snatch', 85, 'floor|power'), // power snatch: not the snatch max
       best('pull', 140), // a pull is not a clean
+      best('powerSnatch', 90, 'floor|power'), // nor a power snatch a snatch
       best('cj', 100),
+      best('deadlift', 180),
     ], lifts)
     assert.equal(m.SNATCH?.weight, 80)
     assert.equal(m.CLEAN_AND_JERK?.weight, 100)
     assert.equal(m.CLEAN?.weight, 100)
     assert.equal(m.JERK?.weight, 100)
+    assert.equal(m.DEADLIFT?.weight, 180)
   })
 
-  test('squat estimates fill squats with no single', () => {
-    const m = knownMaxes([], lifts, { FRONT_SQUAT: 120.6 })
+  test('rep-based estimates fill squats and the deadlift when no single is known', () => {
+    const m = knownMaxes([], lifts, { FRONT_SQUAT: 120.6, DEADLIFT: 171.2 })
     assert.equal(m.FRONT_SQUAT?.weight, 120)
+    assert.equal(m.DEADLIFT?.weight, 171)
+  })
+
+  test('new start positions are accepted for snatch and clean, not the jerk', () => {
+    assert.equal(checkLiftOptions('snatch', 'hip', 'squat'), null)
+    assert.equal(checkLiftOptions('clean', 'tall', 'squat'), null)
+    assert.ok(checkLiftOptions('jerk', 'tall', 'split'))
   })
 
   test('from a front squat alone, experience decides the clean (120 FS → 110 advanced)', () => {

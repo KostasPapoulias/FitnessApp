@@ -2,6 +2,7 @@ import { router } from 'expo-router'
 import { Platform, Pressable, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useT } from '../../i18n'
+import { liftName } from '../../lib/weightlifting'
 import { useWorkoutStore } from '../../store/useWorkoutStore'
 
 /** Approximate height of the iOS tab bar above the home indicator. */
@@ -38,14 +39,17 @@ export function ContinueTray() {
       <View className="min-w-0 flex-1">
         <Text className="text-sm font-semibold text-dark-100">{tn('tray.selected', selected.length)}</Text>
         <Text numberOfLines={1} className="mt-0.5 text-xs text-dark-400">
-          {selected.map((se) => se.exercise.name).join(', ')}
+          {selected.map((se) => liftName(se.exercise)).join(', ')}
         </Text>
       </View>
       <Pressable
         onPress={() => router.push('/workout/plan')}
         className="rounded-btn bg-brand-teal px-4 py-2.5 active:opacity-80"
       >
-        <Text className="text-sm font-bold text-black">{t('tray.planSets')}</Text>
+        {/* Weightlifting builds a workout (presets, %); strength plans sets */}
+        <Text className="text-sm font-bold text-black">
+          {t(selected.some((se) => se.lift) ? 'tray.buildWorkout' : 'tray.planSets')}
+        </Text>
       </Pressable>
     </View>
   )

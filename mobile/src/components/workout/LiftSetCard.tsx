@@ -2,8 +2,11 @@ import { useEffect } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useT } from '../../i18n'
-import { nextLiftLoad, percentOf, variantParts } from '../../lib/weightlifting'
+import {
+  Experience, MISS_LABEL, MISS_REASONS, nextLiftLoad, percentOf, RECEIVE_LABEL, receiveOptions,
+} from '../../lib/weightlifting'
 import { BOUNDS, clamp } from '../../lib/workout'
+import { useWeightliftingStore } from '../../store/useWeightliftingStore'
 import { useWorkoutStore } from '../../store/useWorkoutStore'
 import { TrophyIcon } from '../icons'
 import { NumberInput } from './NumberInput'
@@ -11,21 +14,24 @@ import { StepButton } from './Stepper'
 
 /**
  * The current set of a weightlifting lift: weight (with its % of your max),
- * reps, and which reps were made. Every rep counts as made until you tap it;
- * a miss is logged too, because it still costs fatigue and it's worth knowing
- * where they happen.
+ * reps, how the bar was received, and which reps were made, with why a miss
+ * happened. Every rep counts as made until tapped; a miss is logged too: it
+ * still costs fatigue, and where and why misses happen is worth knowing.
  */
 export function LiftSetCard({ exIdx, setIdx }: { exIdx: number; setIdx: number }) {
   const { t } = useT()
   const se = useWorkoutStore((s) => s.selectedExercises[exIdx])
   const updateSet = useWorkoutStore((s) => s.updateSet)
+  const experience: Experience = useWeightliftingStore((s) => s.summary?.experience) ?? 'intermediate'
   const set = se?.sets[setIdx]
   if (!se?.lift || !set) return null
 
   const max = se.lift.max?.weight ?? null
   const pct = percentOf(set.weight, max)
   const made = set.made ?? set.reps
-  const parts = variantParts(se.exercise.liftStyle, se.lift.start, se.lift.receive)
+  const style = se.exercise.liftStyle
+  const planned = se.lift.receive
+  const received = set.receive ?? planned
   const update = (patch: Parameters<typeof updateSet>[2]) => updateSet(exIdx, setIdx, patch)
 
   return (
@@ -34,10 +40,7 @@ export function LiftSetCard({ exIdx, setIdx }: { exIdx: number; setIdx: number }
         <View className="h-[34px] w-[34px] items-center justify-center rounded-[9px] bg-brand-teal">
           <Text className="text-base font-extrabold text-black">{setIdx + 1}</Text>
         </View>
-        <View className="flex-1">
-          <Text className="text-base font-bold text-dark-100">{t('live.currentSet')}</Text>
-          {parts.length > 0 && <Text className="text-xs text-dark-300">{parts.map((k) => t(k)).join(' · ')}</Text>}
-        </View>
+        <Text className="text-base font-bold text-dark-100">{t('live.currentSet')}</Text>
       </View>
 
       <View className="flex-row gap-2.5 p-3.5">
@@ -74,6 +77,29 @@ export function LiftSetCard({ exIdx, setIdx }: { exIdx: number; setIdx: number }
         </View>
       </View>
 
+      {/* How it was received: planned is preselected; a snatch caught in power is logged as power */}
+      {style && planned && (
+        <View className="px-4 pb-3">
+          <Text className="mb-2 text-[11px] tracking-wide text-dark-300">{t('wl.received')}</Text>
+          <View className="flex-row flex-wrap gap-2">
+            {receiveOptions(style, experience, planned).map((r) => {
+              const on = r === received
+              return (
+                <Pressable
+                  key={r}
+                  onPress={() => update({ receive: r === planned ? undefined : r })}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  className={`rounded-full border px-3 py-1.5 ${on ? 'border-brand-teal bg-brand-teal' : 'border-dark-600 bg-dark-800'}`}
+                >
+                  <Text className={`text-xs font-semibold ${on ? 'text-black' : 'text-dark-300'}`}>{t(RECEIVE_LABEL[r])}</Text>
+                </Pressable>
+              )
+            })}
+          </View>
+        </View>
+      )}
+
       {/* Made / missed, one button per rep */}
       <View className="px-4 pb-4">
         <View className="mb-2 flex-row items-center justify-between">
@@ -102,7 +128,30 @@ export function LiftSetCard({ exIdx, setIdx }: { exIdx: number; setIdx: number }
             )
           })}
         </View>
-        <Text className="mt-2 text-[11px] text-dark-400">{t('wl.madeHint')}</Text>
+        {made === set.reps && <Text className="mt-2 text-[11px] text-dark-400">{t('wl.madeHint')}</Text>}
+
+        {/* A miss: why? Patterns over weeks show whether it's technique, position or nerve */}
+        {made < set.reps && (
+          <View className="mt-3">
+            <Text className="mb-2 text-[11px] tracking-wide text-dark-300">{t('wl.missWhy')}</Text>
+            <View className="flex-row flex-wrap gap-2">
+              {MISS_REASONS.map((r) => {
+                const on = set.missReason === r
+                return (
+                  <Pressable
+                    key={r}
+                    onPress={() => update({ missReason: on ? undefined : r })}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    className={`rounded-full border px-3 py-1.5 ${on ? 'border-brand-red bg-brand-red/20' : 'border-dark-600 bg-dark-800'}`}
+                  >
+                    <Text className={`text-xs font-semibold ${on ? 'text-brand-red' : 'text-dark-300'}`}>{t(MISS_LABEL[r])}</Text>
+                  </Pressable>
+                )
+              })}
+            </View>
+          </View>
+        )}
       </View>
     </View>
   )

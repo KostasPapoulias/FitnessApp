@@ -6,17 +6,22 @@
 
 import prisma from '../lib/prisma'
 import {
-  Best, computeBests, detectPrs, Experience, fillMaxes, knownMaxes, LiftBase, LiftSetRow,
-  Max, PrResult, variantKey,
+  Best, computeBests, detectPrs, Experience, fillMaxes, knownMaxes, LiftBase, LiftInfo,
+  LiftSetRow, Max, PrResult, STRENGTH_BASES, StrengthBase, variantKey,
 } from './weightlifting.service'
 
 /** Every exercise that is part of weightlifting training, by id. */
-export const liftCatalogue = async (): Promise<Map<string, { base: LiftBase; style: string | null; name: string }>> => {
+export const liftCatalogue = async (): Promise<Map<string, LiftInfo & { name: string }>> => {
   const rows = await prisma.exercise.findMany({
     where: { liftBase: { not: null }, createdByUserId: null },
-    select: { id: true, name: true, liftBase: true, liftStyle: true },
+    select: { id: true, name: true, liftBase: true, liftStyle: true, liftMeta: true },
   })
-  return new Map(rows.map((r) => [r.id, { base: r.liftBase as LiftBase, style: r.liftStyle, name: r.name }]))
+  return new Map(rows.map((r) => [r.id, {
+    base: r.liftBase as LiftBase,
+    style: r.liftStyle,
+    name: r.name,
+    definesMax: (r.liftMeta as { max?: boolean } | null)?.max === true,
+  }]))
 }
 
 /**
@@ -28,7 +33,7 @@ export const loadLiftRows = async (
   userId: string,
   exerciseIds?: string[],
   excludeSetId?: string,
-): Promise<(LiftSetRow & { sessionId: string; setNumber: number })[]> => {
+): Promise<(LiftSetRow & { sessionId: string; setNumber: number; missReason: string | null })[]> => {
   const sets = await prisma.workoutSet.findMany({
     where: {
       lift: { isNot: null },
@@ -42,7 +47,7 @@ export const loadLiftRows = async (
     select: {
       id: true,
       setNumber: true,
-      lift: { select: { madeReps: true, start: true, receive: true } },
+      lift: { select: { madeReps: true, start: true, receive: true, missReason: true } },
       strength: { select: { reps: true, weight: true } },
       workoutExercise: {
         select: { exerciseId: true, session: { select: { id: true, dateTime: true } } },
@@ -58,6 +63,7 @@ export const loadLiftRows = async (
     receive: s.lift!.receive,
     reps: s.strength!.reps,
     madeReps: s.lift!.madeReps,
+    missReason: s.lift!.missReason,
     weight: s.strength!.weight,
     date: s.workoutExercise.session.dateTime,
   }))
@@ -96,8 +102,9 @@ export interface WeightliftingSummary {
 /** Experience, maxes and bests: what the weightlifting screens open with. */
 export const getWeightliftingSummary = async (userId: string): Promise<WeightliftingSummary> => {
   const lifts = await liftCatalogue()
-  const squatIds = [...lifts.entries()]
-    .filter(([, l]) => l.base === 'FRONT_SQUAT' || l.base === 'BACK_SQUAT')
+  // The lifts whose rep-based strength estimate can stand in for a max
+  const strengthIds = [...lifts.entries()]
+    .filter(([, l]) => l.definesMax && (STRENGTH_BASES as readonly string[]).includes(l.base))
     .map(([id]) => id)
 
   const [profile, rows, records, squatEstimates] = await Promise.all([
@@ -105,21 +112,21 @@ export const getWeightliftingSummary = async (userId: string): Promise<Weightlif
     loadLiftRows(userId, [...lifts.keys()]),
     loadRecords(userId),
     prisma.exerciseStrengthEstimate.findMany({
-      where: { userId, exerciseId: { in: squatIds } },
+      where: { userId, exerciseId: { in: strengthIds } },
       select: { exerciseId: true, e1rm: true },
     }),
   ])
 
   const bests = computeBests(rows, records)
-  const squats: Partial<Record<'FRONT_SQUAT' | 'BACK_SQUAT', number>> = {}
+  const strength: Partial<Record<StrengthBase, number>> = {}
   for (const e of squatEstimates) {
-    const base = lifts.get(e.exerciseId)?.base
-    if (base === 'FRONT_SQUAT' || base === 'BACK_SQUAT') squats[base] = Math.max(squats[base] ?? 0, e.e1rm)
+    const base = lifts.get(e.exerciseId)?.base as StrengthBase | undefined
+    if (base && (STRENGTH_BASES as readonly string[]).includes(base)) strength[base] = Math.max(strength[base] ?? 0, e.e1rm)
   }
 
   const experience = (profile?.experience as Experience | undefined) ?? null
   // Without an answer, estimates assume the middle: neither flattering nor harsh
-  const maxes = fillMaxes(knownMaxes(bests, lifts, squats), experience ?? 'intermediate')
+  const maxes = fillMaxes(knownMaxes(bests, lifts, strength), experience ?? 'intermediate')
 
   return { experience, maxes, bests, records }
 }
@@ -171,6 +178,7 @@ export interface LiftHistorySession {
     madeReps: number
     start: string | null
     receive: string | null
+    missReason: string | null
     /** Rep counts this set set a new best for at the time ({ reps, previous }) */
     prs: { reps: number; previous: number | null }[]
   }[]
@@ -220,6 +228,7 @@ export const getLiftHistory = async (
       madeReps: row.madeReps,
       start: row.start,
       receive: row.receive,
+      missReason: row.missReason,
       prs: prsBySet.get(row.setId) ?? [],
     })
   }

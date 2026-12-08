@@ -27,6 +27,7 @@ const CATALOGUE_SELECT = {
   // Weightlifting: the max a percentage refers to, and the options it takes
   liftBase: true,
   liftStyle: true,
+  liftMeta: true,
   muscleLinks: {
     select: { muscleId: true, impactFactor: true, muscle: { select: { name: true } } },
   },

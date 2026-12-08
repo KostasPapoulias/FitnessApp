@@ -7,7 +7,7 @@
  * web's useWorkoutStore.
  */
 import type { Exercise } from '../types'
-import type { LiftChoice } from './weightlifting'
+import type { LiftChoice, MissReason, Receive } from './weightlifting'
 
 /** One planned set. `reps`/`weight` are what the athlete intends to lift. */
 export interface PlannedSet {
@@ -18,11 +18,15 @@ export interface PlannedSet {
   restSeconds: number
   /** Weightlifting: reps made out of `reps`. Absent means all made. */
   made?: number
+  /** Weightlifting: how the bar was received, when not as planned (a snatch caught in power) */
+  receive?: Receive
+  /** Weightlifting: why the missed rep(s) were missed */
+  missReason?: MissReason
 }
 
 /** The smallest piece of an exercise the helpers need (keeps them easy to test). */
 export interface ExerciseSlot {
-  exercise: Pick<Exercise, 'id' | 'name' | 'modality' | 'muscles'>
+  exercise: Pick<Exercise, 'id' | 'name' | 'modality' | 'muscles' | 'liftMeta'>
   sets: PlannedSet[]
   skipped?: boolean
 }
@@ -66,12 +70,14 @@ export const REPS_MIN = 1
 export const REPS_MAX = 999
 export const REST_MAX_S = 600
 
-export type NumberKind = 'weight' | 'reps' | 'rpe'
+export type NumberKind = 'weight' | 'reps' | 'rpe' | 'percent'
 
 export const BOUNDS: Record<NumberKind, { min: number; max: number }> = {
   weight: { min: 0, max: LOAD_MAX_KG },
   reps: { min: REPS_MIN, max: REPS_MAX },
   rpe: { min: 1, max: 10 },
+  // % of a max: up to 130 for pulls and jerk dips
+  percent: { min: 1, max: 130 },
 }
 
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
@@ -192,8 +198,8 @@ export interface SetPayload {
   reps?: number
   weight?: number
   addedWeight?: number
-  /** Weightlifting detail (made reps and the variant), on a STRENGTH set */
-  lift?: { madeReps: number; start: string | null; receive: string | null }
+  /** Weightlifting detail (made reps, the variant, why a rep was missed), on a STRENGTH set */
+  lift?: { madeReps: number; start: string | null; receive: string | null; missReason?: string }
 }
 
 /**
@@ -210,6 +216,7 @@ export function buildSetPayload(
 ): SetPayload {
   // A weightlifting lift is a strength set plus its detail, whatever its modality
   if (lift) {
+    const made = clamp(set.made ?? set.reps, 0, set.reps)
     return {
       workoutExerciseId,
       setNumber: setIndex + 1,
@@ -220,9 +227,11 @@ export function buildSetPayload(
       reps: set.reps,
       weight: Math.max(0, set.weight),
       lift: {
-        madeReps: clamp(set.made ?? set.reps, 0, set.reps),
+        madeReps: made,
         start: lift.start,
-        receive: lift.receive,
+        // As received, when that differs from the plan; lifts without options send none
+        receive: lift.receive ? (set.receive ?? lift.receive) : null,
+        ...(made < set.reps && set.missReason ? { missReason: set.missReason } : {}),
       },
     }
   }
@@ -268,7 +277,7 @@ export function summariseSession(
     // The heaviest set; on a tie the first one wins
     const best = doneSets.reduce((a, b) => (b.weight > a.weight ? b : a), doneSets[0] ?? { weight: 0, reps: 0 })
     return {
-      name: se.exercise.name,
+      name: se.exercise.liftMeta?.name ?? se.exercise.name,
       modality: se.exercise.modality ?? '',
       count: doneSets.length,
       topWeight: best?.weight ?? 0,

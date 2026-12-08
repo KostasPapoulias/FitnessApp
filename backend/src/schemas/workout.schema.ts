@@ -6,7 +6,7 @@
 import {
   z, id, kg, addedKg, reps, count, rpe, seconds, distanceKm, rounds, restSeconds, notes,
 } from '../lib/validate'
-import { RECEIVES, STARTS } from '../services/weightlifting.service'
+import { MISS_REASONS, RECEIVES, STARTS } from '../services/weightlifting.service'
 
 /** Sets per exercise. */
 const setNumber = z.number().int().min(1).max(200)
@@ -20,6 +20,8 @@ export const liftDetail = z.object({
   madeReps: reps,
   start: z.enum(STARTS).nullish(),
   receive: z.enum(RECEIVES).nullish(),
+  /** Why the missed rep(s) were missed; only kept when a rep was missed */
+  missReason: z.enum(MISS_REASONS).nullish(),
 })
 
 /** Fields every set carries. RPE and rest are nullish: unrecorded differs from a default. */

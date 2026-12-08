@@ -29,28 +29,131 @@ export interface Ex {
 
 export const MODALITIES = ['Strength', 'Calisthenics', 'Cardio', 'WOD', 'Mobility', 'Weightlifting']
 
-/** The competition maxes a weightlifting percentage can refer to. */
-export type LiftBase = 'SNATCH' | 'CLEAN' | 'JERK' | 'CLEAN_AND_JERK' | 'FRONT_SQUAT' | 'BACK_SQUAT'
+/** The maxes a weightlifting percentage can refer to. */
+export type LiftBase =
+  'SNATCH' | 'CLEAN' | 'JERK' | 'CLEAN_AND_JERK' | 'FRONT_SQUAT' | 'BACK_SQUAT' | 'DEADLIFT'
+
+/** Where a lift sits in the picker */
+export type LiftFamily = 'snatch' | 'clean' | 'jerk' | 'clean_and_jerk' | 'strength'
 
 /**
- * Weightlifting metadata, by exercise name. `base` is the max a percentage
- * refers to ("pull at 100%" means 100% of the clean). `style` names the start /
- * receive options the lift takes; lifts without one have no options.
- *
- * Squats and the overhead squat are the existing barbell rows, linked here
- * rather than duplicated, so their history stays in one place. The WOD
- * "Clean and Jerk" and "Snatch Pull" rows are left alone: metcons use them.
+ * What a lift is for, which sets its default prescription (see the app's
+ * lib/weightlifting.ts):
+ *   lift      the competition lift and its full-speed variations
+ *   drill     technique work, light (muscle, tall, drop, Sots…)
+ *   overhead  receiving strength (overhead squat, snatch balance, jerk dip)
+ *   pull      pulls, high pulls, lift-specific deadlifts (≈ 90–110% of the lift)
+ *   press     pressing strength for the jerk and the snatch lockout
+ *   squat     squats
+ *   hinge     deadlift, RDL, good morning
+ *   cj        the clean & jerk
  */
-export const LIFTS: Record<string, { base: LiftBase; style?: 'snatch' | 'clean' | 'jerk' }> = {
-  'Snatch': { base: 'SNATCH', style: 'snatch' },
-  'Clean': { base: 'CLEAN', style: 'clean' },
-  'Jerk': { base: 'JERK', style: 'jerk' },
-  'Clean & Jerk': { base: 'CLEAN_AND_JERK' },
-  'Clean Pull': { base: 'CLEAN' },
-  'Snatch Balance': { base: 'SNATCH' },
-  'Barbell Overhead Squat': { base: 'SNATCH' },
-  'Barbell Front Squat': { base: 'FRONT_SQUAT' },
-  'Barbell Full Squat': { base: 'BACK_SQUAT' },
+export type LiftRole = 'lift' | 'drill' | 'overhead' | 'pull' | 'press' | 'squat' | 'hinge' | 'cj'
+
+export type LiftStart =
+  'floor' | 'hang_above_knee' | 'hang_knee' | 'hang_below_knee' | 'blocks' | 'hip' | 'tall' | 'front' | 'behind_neck'
+export type LiftReceive = 'squat' | 'power' | 'muscle' | 'split' | 'push'
+
+export interface LiftMeta {
+  family: LiftFamily
+  role: LiftRole
+  /** Order inside its family in the picker */
+  order: number
+  /** Where every rep starts; part of the lift, not chosen per set */
+  start?: LiftStart
+  /** How it's meant to be received; the athlete can log a different one per set */
+  receive?: LiftReceive
+  /** A lifter's name for a linked row ("Back Squat" for "Barbell Full Squat") */
+  name?: string
+  /** This lift's best classic single IS the max of its base */
+  max?: true
+  /** Default % of the base max for beginner / intermediate / advanced, when the role's doesn't fit */
+  pct?: [number, number, number]
+}
+
+/**
+ * Every lift in the weightlifting picker, by catalogue name. `base` is the max
+ * its percentages refer to (a hang power snatch is planned in % of the snatch);
+ * `style` names the receive options it takes (none: pulls, presses, squats,
+ * drills with a fixed finish).
+ *
+ * Variations are separate lifts, the way programs write them ("hang power
+ * snatch 4×2 @ 70%"), so each keeps its own bests and history. The library
+ * follows Catalyst Athletics' exercise categories (snatch, clean, jerk, pulls,
+ * squats); see backend/WEIGHTLIFTING.md.
+ *
+ * Linked rows (squats, deadlifts, the WOD power clean, snatch pull and
+ * overhead squat) keep their existing ids and history.
+ */
+export const LIFTS: Record<string, { base: LiftBase; style?: 'snatch' | 'clean' | 'jerk'; meta: LiftMeta }> = {
+  // ── Snatch ──
+  'Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 1, start: 'floor', receive: 'squat', max: true } },
+  'Power Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 2, start: 'floor', receive: 'power' } },
+  'Hang Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 3, start: 'hang_above_knee', receive: 'squat' } },
+  'Hang Snatch Below Knee': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 4, start: 'hang_below_knee', receive: 'squat' } },
+  'Hang Power Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 5, start: 'hang_above_knee', receive: 'power' } },
+  'Hip Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 6, start: 'hip', receive: 'squat', pct: [50, 60, 65] } },
+  'Block Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 7, start: 'blocks', receive: 'squat' } },
+  'Block Power Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 8, start: 'blocks', receive: 'power' } },
+  'Pause Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 9, start: 'floor', receive: 'squat', pct: [55, 62, 68] } },
+  'No-Feet Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 10, start: 'floor', receive: 'squat', pct: [55, 62, 68] } },
+  'Deficit Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 11, start: 'floor', receive: 'squat', pct: [55, 65, 70] } },
+  'Tall Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'drill', order: 12, start: 'tall', receive: 'squat', pct: [30, 40, 50] } },
+  'Muscle Snatch': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 13, pct: [35, 45, 55] } },
+  'Tall Muscle Snatch': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 14, pct: [20, 25, 30] } },
+  'Barbell Overhead Squat': { base: 'SNATCH', meta: { family: 'snatch', role: 'overhead', order: 15, name: 'Overhead Squat' } },
+  'Snatch Balance': { base: 'SNATCH', meta: { family: 'snatch', role: 'overhead', order: 16 } },
+  'Heaving Snatch Balance': { base: 'SNATCH', meta: { family: 'snatch', role: 'overhead', order: 17, pct: [45, 60, 70] } },
+  'Drop Snatch': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 18, pct: [30, 40, 50] } },
+  'Pressing Snatch Balance': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 19, pct: [25, 30, 40] } },
+  'Sots Press': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 20, pct: [15, 20, 30] } },
+  'Snatch Push Press': { base: 'SNATCH', meta: { family: 'snatch', role: 'press', order: 21, pct: [45, 55, 65] } },
+  'Snatch Pull': { base: 'SNATCH', meta: { family: 'snatch', role: 'pull', order: 22 } },
+  'Snatch High Pull': { base: 'SNATCH', meta: { family: 'snatch', role: 'pull', order: 23, pct: [70, 80, 85] } },
+  'Snatch Deadlift': { base: 'SNATCH', meta: { family: 'snatch', role: 'pull', order: 24, pct: [90, 100, 110] } },
+  'Halting Snatch Deadlift': { base: 'SNATCH', meta: { family: 'snatch', role: 'pull', order: 25, pct: [80, 90, 100] } },
+
+  // ── Clean ──
+  'Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 1, start: 'floor', receive: 'squat', max: true } },
+  'Power Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 2, start: 'floor', receive: 'power' } },
+  'Hang Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 3, start: 'hang_above_knee', receive: 'squat' } },
+  'Hang Clean Below Knee': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 4, start: 'hang_below_knee', receive: 'squat' } },
+  'Hang Power Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 5, start: 'hang_above_knee', receive: 'power' } },
+  'Hip Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 6, start: 'hip', receive: 'squat', pct: [50, 60, 65] } },
+  'Block Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 7, start: 'blocks', receive: 'squat' } },
+  'Block Power Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 8, start: 'blocks', receive: 'power' } },
+  'Pause Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 9, start: 'floor', receive: 'squat', pct: [55, 62, 68] } },
+  'No-Feet Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 10, start: 'floor', receive: 'squat', pct: [55, 62, 68] } },
+  'Tall Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'drill', order: 11, start: 'tall', receive: 'squat', pct: [35, 45, 55] } },
+  'Muscle Clean': { base: 'CLEAN', meta: { family: 'clean', role: 'drill', order: 12, pct: [40, 50, 55] } },
+  'Clean Pull': { base: 'CLEAN', meta: { family: 'clean', role: 'pull', order: 13 } },
+  'Clean High Pull': { base: 'CLEAN', meta: { family: 'clean', role: 'pull', order: 14, pct: [70, 80, 85] } },
+  'Clean Deadlift': { base: 'CLEAN', meta: { family: 'clean', role: 'pull', order: 15, pct: [90, 100, 110] } },
+  'Halting Clean Deadlift': { base: 'CLEAN', meta: { family: 'clean', role: 'pull', order: 16, pct: [80, 90, 100] } },
+
+  // ── Jerk ──
+  'Jerk': { base: 'JERK', style: 'jerk', meta: { family: 'jerk', role: 'lift', order: 1, start: 'front', receive: 'split', max: true } },
+  'Power Jerk': { base: 'JERK', style: 'jerk', meta: { family: 'jerk', role: 'lift', order: 2, start: 'front', receive: 'power' } },
+  'Push Jerk': { base: 'JERK', style: 'jerk', meta: { family: 'jerk', role: 'lift', order: 3, start: 'front', receive: 'push' } },
+  'Squat Jerk': { base: 'JERK', style: 'jerk', meta: { family: 'jerk', role: 'lift', order: 4, start: 'front', receive: 'squat' } },
+  'Behind-the-Neck Jerk': { base: 'JERK', style: 'jerk', meta: { family: 'jerk', role: 'lift', order: 5, start: 'behind_neck', receive: 'split' } },
+  'Pause Jerk': { base: 'JERK', style: 'jerk', meta: { family: 'jerk', role: 'lift', order: 6, start: 'front', receive: 'split', pct: [55, 65, 72] } },
+  'Jerk Balance': { base: 'JERK', meta: { family: 'jerk', role: 'drill', order: 7, pct: [35, 45, 55] } },
+  'Jerk Dip': { base: 'JERK', meta: { family: 'jerk', role: 'overhead', order: 8, pct: [70, 85, 100] } },
+  'Barbell Push Press': { base: 'JERK', meta: { family: 'jerk', role: 'press', order: 9, name: 'Push Press' } },
+  'Behind-the-Neck Push Press': { base: 'JERK', meta: { family: 'jerk', role: 'press', order: 10, pct: [50, 60, 70] } },
+  'Barbell Strict Press': { base: 'JERK', meta: { family: 'jerk', role: 'press', order: 11, name: 'Strict Press', pct: [40, 50, 55] } },
+
+  // ── Clean & Jerk ──
+  'Clean & Jerk': { base: 'CLEAN_AND_JERK', meta: { family: 'clean_and_jerk', role: 'cj', order: 1, max: true } },
+
+  // ── Squats and strength ──
+  'Barbell Full Squat': { base: 'BACK_SQUAT', meta: { family: 'strength', role: 'squat', order: 1, name: 'Back Squat', max: true } },
+  'Barbell Front Squat': { base: 'FRONT_SQUAT', meta: { family: 'strength', role: 'squat', order: 2, name: 'Front Squat', max: true } },
+  'Pause Front Squat': { base: 'FRONT_SQUAT', meta: { family: 'strength', role: 'squat', order: 3, pct: [60, 65, 70] } },
+  'Barbell Deadlift': { base: 'DEADLIFT', meta: { family: 'strength', role: 'hinge', order: 4, name: 'Deadlift', max: true, pct: [70, 75, 80] } },
+  'Barbell Romanian Deadlift': { base: 'DEADLIFT', meta: { family: 'strength', role: 'hinge', order: 5, name: 'Romanian Deadlift' } },
+  'Barbell Good Morning': { base: 'BACK_SQUAT', meta: { family: 'strength', role: 'hinge', order: 6, name: 'Good Morning', pct: [30, 35, 40] } },
 }
 
 export const CATEGORIES = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core']
@@ -241,6 +344,276 @@ export const EXERCISES: Ex[] = [
     equipment: ['Barbell'],
     description: 'The clean without the catch: the same positions off the floor and past the knees, finished with a full extension and shrug. Usually loaded at 90–110% of the clean to build strength in the pull.',
     muscles: [['Hamstrings', 0.8], ['Glutes', 0.8], ['Traps', 0.8], ['Lower Back', 0.6], ['Quadriceps', 0.6], ['Forearms', 0.4]],
+  },
+  {
+    name: 'Power Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'The snatch received above parallel: the same pull from the floor, then a faster, higher catch. Usually about 85% of the full snatch, and a staple for speed and turnover.',
+    muscles: [['Quadriceps', 0.7], ['Glutes', 0.8], ['Traps', 0.7], ['Shoulders', 0.7], ['Hamstrings', 0.6], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Hang Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From a dead stop just above the knee, received in a full overhead squat. No first pull, so the bar has to stay patient over the knee and be finished hard from the hip.',
+    muscles: [['Quadriceps', 0.8], ['Glutes', 0.8], ['Traps', 0.7], ['Shoulders', 0.7], ['Hamstrings', 0.6], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Hang Snatch Below Knee', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From just below the knee: the move past the knee is the whole lesson. Shoulders stay over the bar and the bar stays close until the hips open.',
+    muscles: [['Quadriceps', 0.8], ['Glutes', 0.8], ['Traps', 0.7], ['Shoulders', 0.7], ['Hamstrings', 0.6], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Hang Power Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From above the knee, received above parallel. Speed and aggression in the finish and the turnover; a common choice for lighter days.',
+    muscles: [['Quadriceps', 0.7], ['Glutes', 0.8], ['Traps', 0.7], ['Shoulders', 0.7], ['Hamstrings', 0.6], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Hip Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From the hip crease (the power position), knees slightly bent and trunk upright: a short, explosive finish and a fast pull under. Teaches finishing the extension instead of swinging the bar.',
+    muscles: [['Quadriceps', 0.8], ['Glutes', 0.8], ['Traps', 0.7], ['Shoulders', 0.7], ['Hamstrings', 0.6], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Block Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From blocks at about knee height. Like the hang, but every rep starts from a dead stop, so there is no stretch from the lowering to borrow. Often heavier than the hang.',
+    muscles: [['Quadriceps', 0.8], ['Glutes', 0.8], ['Traps', 0.7], ['Shoulders', 0.7], ['Hamstrings', 0.6], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Block Power Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From the blocks, received above parallel. Second-pull power without the first pull.',
+    muscles: [['Quadriceps', 0.7], ['Glutes', 0.8], ['Traps', 0.7], ['Shoulders', 0.7], ['Hamstrings', 0.6], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Pause Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'A full snatch with a 2–3 second pause just below the knee. Builds balance and position on the pull; lighter than the snatch.',
+    muscles: [['Quadriceps', 0.8], ['Glutes', 0.8], ['Traps', 0.7], ['Shoulders', 0.7], ['Hamstrings', 0.6], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'No-Feet Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'A full snatch with the feet already in the squat stance and staying there: forces a vertical finish and an active pull under the bar.',
+    muscles: [['Quadriceps', 0.8], ['Glutes', 0.8], ['Traps', 0.7], ['Shoulders', 0.7], ['Hamstrings', 0.6], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Deficit Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Standing on a 2–5 cm platform: a longer first pull, for strength and position off the floor.',
+    muscles: [['Quadriceps', 0.8], ['Glutes', 0.8], ['Traps', 0.7], ['Shoulders', 0.7], ['Hamstrings', 0.6], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Tall Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Standing tall on flat feet with the bar at the hips: pull yourself down under the bar into the overhead squat, with no upward drive. Trains the speed of the third pull; light.',
+    muscles: [['Shoulders', 0.7], ['Traps', 0.7], ['Back', 0.4], ['Triceps', 0.4], ['Glutes', 0.3]],
+  },
+  {
+    name: 'Muscle Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Pull to full extension, then turn the bar over to lockout with the arms, without re-bending the knees. Builds the turnover path; about half the snatch.',
+    muscles: [['Shoulders', 0.7], ['Traps', 0.7], ['Back', 0.4], ['Triceps', 0.4], ['Glutes', 0.3]],
+  },
+  {
+    name: 'Tall Muscle Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Standing tall, heels down, bar at the hips: arms only, turning the bar over to lockout. An empty-bar drill for the upper-body path.',
+    muscles: [['Shoulders', 0.7], ['Traps', 0.7], ['Back', 0.4], ['Triceps', 0.4], ['Glutes', 0.3]],
+  },
+  {
+    name: 'Heaving Snatch Balance', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Bar behind the neck in a snatch grip: a dip and drive, then push the bar up as you drop under it without moving the feet. Builds the push under the bar.',
+    muscles: [['Shoulders', 0.8], ['Quadriceps', 0.8], ['Triceps', 0.5], ['Glutes', 0.5], ['Abs', 0.4]],
+  },
+  {
+    name: 'Drop Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Bar behind the neck, feet in the pulling stance: no dip, just move the feet to the squat stance and drop into the bottom. Speed and confidence in the receive.',
+    muscles: [['Shoulders', 0.8], ['Quadriceps', 0.8], ['Triceps', 0.5], ['Glutes', 0.5], ['Abs', 0.4]],
+  },
+  {
+    name: 'Pressing Snatch Balance', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Bar behind the neck in a snatch grip: slowly press yourself down into the overhead squat. A low-intensity teaching drill that doubles as a warm-up stretch.',
+    muscles: [['Shoulders', 0.8], ['Quadriceps', 0.8], ['Triceps', 0.5], ['Glutes', 0.5], ['Abs', 0.4]],
+  },
+  {
+    name: 'Sots Press', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Sitting in the bottom of a squat, press the bar from behind the neck to lockout in a snatch grip without rising. Demanding on overhead mobility and stability; very light.',
+    muscles: [['Shoulders', 0.9], ['Triceps', 0.8], ['Traps', 0.4], ['Abs', 0.3]],
+  },
+  {
+    name: 'Snatch Push Press', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Snatch grip, bar behind the neck: dip, drive, then press to lockout. Overhead strength for the snatch receive.',
+    muscles: [['Shoulders', 0.9], ['Triceps', 0.8], ['Traps', 0.4], ['Abs', 0.3]],
+  },
+  {
+    name: 'Snatch High Pull', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'A snatch pull carried into an active arm pull, elbows high and out, the bar to about chest height. Trains the path of the third pull.',
+    muscles: [['Hamstrings', 0.8], ['Glutes', 0.8], ['Traps', 0.8], ['Lower Back', 0.7], ['Quadriceps', 0.6], ['Forearms', 0.4]],
+  },
+  {
+    name: 'Snatch Deadlift', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'A controlled snatch-grip pull to standing with the positions of the snatch and no extension at the top. Strength for the first pull; often 100–120% of the snatch.',
+    muscles: [['Hamstrings', 0.8], ['Glutes', 0.8], ['Lower Back', 0.8], ['Quadriceps', 0.6], ['Traps', 0.5], ['Forearms', 0.4]],
+  },
+  {
+    name: 'Halting Snatch Deadlift', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'A snatch-grip deadlift that stops for 2–3 seconds with the bar just above the knee, shoulders over the bar and back set. Position strength for the pull.',
+    muscles: [['Hamstrings', 0.8], ['Glutes', 0.8], ['Lower Back', 0.8], ['Quadriceps', 0.6], ['Traps', 0.5], ['Forearms', 0.4]],
+  },
+  {
+    name: 'Hang Clean', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From a dead stop just above the knee, received in a full front squat. Patience over the knee, then a hard finish.',
+    muscles: [['Quadriceps', 0.9], ['Glutes', 0.8], ['Hamstrings', 0.7], ['Traps', 0.7], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Hang Clean Below Knee', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From just below the knee: keep the shoulders over the bar through the move past the knee, then finish and turn the elbows around fast.',
+    muscles: [['Quadriceps', 0.9], ['Glutes', 0.8], ['Hamstrings', 0.7], ['Traps', 0.7], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Hang Power Clean', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From above the knee, received above parallel. Speed in the finish and a fast, high rack.',
+    muscles: [['Quadriceps', 0.7], ['Glutes', 0.8], ['Hamstrings', 0.7], ['Traps', 0.7], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Hip Clean', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From the hip crease (the power position): a short, explosive finish and a fast pull under into the front squat.',
+    muscles: [['Quadriceps', 0.9], ['Glutes', 0.8], ['Hamstrings', 0.7], ['Traps', 0.7], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Block Clean', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From blocks at about knee height, every rep from a dead stop: second-pull power without the first pull. Often heavier than the hang clean.',
+    muscles: [['Quadriceps', 0.9], ['Glutes', 0.8], ['Hamstrings', 0.7], ['Traps', 0.7], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Block Power Clean', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From the blocks, received above parallel.',
+    muscles: [['Quadriceps', 0.7], ['Glutes', 0.8], ['Hamstrings', 0.7], ['Traps', 0.7], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Pause Clean', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'A full clean with a 2–3 second pause just below the knee. Balance and position on the pull; lighter than the clean.',
+    muscles: [['Quadriceps', 0.9], ['Glutes', 0.8], ['Hamstrings', 0.7], ['Traps', 0.7], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'No-Feet Clean', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'A full clean with the feet already in the squat stance and staying there: a vertical finish and an active pull under.',
+    muscles: [['Quadriceps', 0.9], ['Glutes', 0.8], ['Hamstrings', 0.7], ['Traps', 0.7], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Tall Clean', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Standing tall on flat feet with the bar at the hips: pull yourself down under the bar into the front squat, with no upward drive. Third-pull speed; light.',
+    muscles: [['Shoulders', 0.7], ['Traps', 0.7], ['Back', 0.4], ['Triceps', 0.4], ['Glutes', 0.3]],
+  },
+  {
+    name: 'Muscle Clean', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Pull to full extension, then turn the elbows around into the rack with the arms while the legs stay straight. Builds the turnover and the rack; light.',
+    muscles: [['Shoulders', 0.7], ['Traps', 0.7], ['Back', 0.4], ['Triceps', 0.4], ['Glutes', 0.3]],
+  },
+  {
+    name: 'Clean High Pull', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'A clean pull carried into an active arm pull, elbows high and out. Trains the bar path into the turnover.',
+    muscles: [['Hamstrings', 0.8], ['Glutes', 0.8], ['Traps', 0.8], ['Lower Back', 0.7], ['Quadriceps', 0.6], ['Forearms', 0.4]],
+  },
+  {
+    name: 'Clean Deadlift', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'A controlled clean-grip pull to standing with the positions of the clean. Strength off the floor; often 100–120% of the clean.',
+    muscles: [['Hamstrings', 0.8], ['Glutes', 0.8], ['Lower Back', 0.8], ['Quadriceps', 0.6], ['Traps', 0.5], ['Forearms', 0.4]],
+  },
+  {
+    name: 'Halting Clean Deadlift', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'A clean-grip deadlift that stops for 2–3 seconds with the bar just above the knee. Position strength for the pull.',
+    muscles: [['Hamstrings', 0.8], ['Glutes', 0.8], ['Lower Back', 0.8], ['Quadriceps', 0.6], ['Traps', 0.5], ['Forearms', 0.4]],
+  },
+  {
+    name: 'Power Jerk', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Dip and drive, then receive the bar above parallel with the feet moving into a squat stance, no split. Fast and upright; many lifters build the split from it.',
+    muscles: [['Shoulders', 0.8], ['Triceps', 0.7], ['Quadriceps', 0.6], ['Glutes', 0.4], ['Abs', 0.3]],
+  },
+  {
+    name: 'Push Jerk', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Like the power jerk, but the feet stay on the floor: drive, then push yourself down under the bar into a quarter squat.',
+    muscles: [['Shoulders', 0.8], ['Triceps', 0.7], ['Quadriceps', 0.6], ['Glutes', 0.4], ['Abs', 0.3]],
+  },
+  {
+    name: 'Squat Jerk', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Received in a full overhead squat. Lets strong, mobile lifters jerk more for less bar height, at the cost of a hard stand-up.',
+    muscles: [['Shoulders', 0.8], ['Triceps', 0.7], ['Quadriceps', 0.6], ['Glutes', 0.4], ['Abs', 0.3]],
+  },
+  {
+    name: 'Behind-the-Neck Jerk', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From behind the neck in a jerk grip: a more vertical drive and a shorter path to lockout. Good for timing and confidence overhead.',
+    muscles: [['Shoulders', 0.8], ['Triceps', 0.7], ['Quadriceps', 0.6], ['Glutes', 0.4], ['Abs', 0.3]],
+  },
+  {
+    name: 'Pause Jerk', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'A jerk with a 2–3 second hold at the bottom of the dip. Teaches a balanced, upright dip and a patient drive.',
+    muscles: [['Shoulders', 0.8], ['Triceps', 0.7], ['Quadriceps', 0.6], ['Glutes', 0.4], ['Abs', 0.3]],
+  },
+  {
+    name: 'Jerk Balance', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From the front rack in a half split: step the front foot forward as you drive the bar up into the split. Footwork and confidence in the split.',
+    muscles: [['Shoulders', 0.8], ['Triceps', 0.7], ['Quadriceps', 0.6], ['Glutes', 0.4], ['Abs', 0.3]],
+  },
+  {
+    name: 'Jerk Dip', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Heavy dip and drive only, the bar barely leaving the shoulders: leg and trunk strength for the drive. Often loaded at or above the jerk.',
+    muscles: [['Quadriceps', 0.8], ['Glutes', 0.6], ['Abs', 0.4], ['Lower Back', 0.3]],
+  },
+  {
+    name: 'Barbell Push Press', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From the front rack: a dip and drive, finished by pressing to lockout. Overhead strength for the jerk.',
+    muscles: [['Shoulders', 0.9], ['Triceps', 0.8], ['Traps', 0.4], ['Abs', 0.3]],
+  },
+  {
+    name: 'Behind-the-Neck Push Press', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From behind the neck in a jerk grip: dip, drive, then press to lockout. Overhead strength in the line of the jerk.',
+    muscles: [['Shoulders', 0.9], ['Triceps', 0.8], ['Traps', 0.4], ['Abs', 0.3]],
+  },
+  {
+    name: 'Barbell Strict Press', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From the front rack, a strict press to lockout with no leg drive. Upper-body pressing strength for the jerk.',
+    muscles: [['Shoulders', 0.9], ['Triceps', 0.8], ['Traps', 0.4], ['Abs', 0.3]],
+  },
+  {
+    name: 'Pause Front Squat', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'A front squat with a 2–3 second pause in the bottom. Strength out of the hole of the clean, and an upright trunk under load.',
+    muscles: [['Quadriceps', 0.9], ['Glutes', 0.7], ['Abs', 0.4], ['Lower Back', 0.3]],
   },
   {
     name: 'Snatch Balance', modality: 'Weightlifting',
@@ -1701,8 +2074,8 @@ export const EXERCISES: Ex[] = [
   {
     name: 'Snatch Pull', modality: 'WOD',
     equipment: ['Barbell'],
-    description: 'Floor to overhead in one movement on a wide grip. The most technical lift in the catalogue, and the one where mobility fails first — if the bar cannot be held overhead in a squat, work the position before adding weight.',
-    muscles: [['Shoulders', 0.7], ['Traps', 0.7], ['Quadriceps', 0.6], ['Glutes', 0.6], ['Back', 0.6]],
+    description: 'The snatch without the catch: from the floor in a snatch grip, the same positions past the knee, finished with a full extension and a shrug. Usually loaded at 90–110% of the snatch.',
+    muscles: [['Hamstrings', 0.8], ['Glutes', 0.8], ['Traps', 0.8], ['Lower Back', 0.7], ['Quadriceps', 0.6], ['Forearms', 0.4]],
     media: '0776-dG5Smob',
   },
   {

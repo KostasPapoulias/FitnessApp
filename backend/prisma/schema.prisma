@@ -330,13 +330,16 @@ model Exercise {
   // Working load for ~10 reps as a fraction of bodyweight (trained adult male
   // reference), used for first-time weight suggestions. Null when unloaded.
   loadFactor          Float?
-  // Weightlifting: which competition max this lift's percentages refer to
-  // (SNATCH, CLEAN, JERK, CLEAN_AND_JERK, FRONT_SQUAT, BACK_SQUAT). Null for
+  // Weightlifting: which max this lift's percentages refer to (SNATCH, CLEAN,
+  // JERK, CLEAN_AND_JERK, FRONT_SQUAT, BACK_SQUAT, DEADLIFT). Null for
   // everything that isn't part of weightlifting training.
   liftBase            String?
-  // Which start / receive options apply ('snatch', 'clean', 'jerk'); null when
-  // the lift has none (pulls, squats, C&J).
+  // Which receive options apply ('snatch', 'clean', 'jerk'); null when the lift
+  // has none (pulls, squats, presses).
   liftStyle           String?
+  // The rest of the lift's description, from LIFTS in exercise-catalogue.ts:
+  // { family, role, start, receive, name?, order, max?, pct? }
+  liftMeta            Json?
   createdByUserId     String?
   createdByUser       User?                      @relation("CustomExercises", fields: [createdByUserId], references: [id])
   muscleLinks         MuscleExercise[]
@@ -552,10 +555,14 @@ model SetLift {
   /// Reps made out of SetStrength.reps; a miss still costs fatigue, so it's logged.
   madeReps Int
   /// 'floor' | 'hang_above_knee' | 'hang_knee' | 'hang_below_knee' | 'blocks' |
-  /// 'front' | 'behind_neck'. Null for lifts without options.
+  /// 'hip' | 'tall' | 'front' | 'behind_neck'. Null for lifts without options.
   start    String?
-  /// 'squat' | 'power' | 'muscle' | 'split' | 'push'. Null for lifts without options.
+  /// How the bar was actually received: 'squat' | 'power' | 'muscle' | 'split' |
+  /// 'push'. Null for lifts without options.
   receive  String?
+  /// Why a rep was missed, when one was: 'forward' | 'behind' | 'press_out' |
+  /// 'hesitated' | 'early_arms' | 'footwork' | 'other'
+  missReason String?
 }
 
 /// A best the athlete entered by hand (setup), from before they logged here.

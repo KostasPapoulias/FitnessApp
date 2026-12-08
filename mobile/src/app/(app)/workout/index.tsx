@@ -5,6 +5,7 @@ import { Button } from '../../../components/Button'
 import { ModalityIcon, VibrateIcon } from '../../../components/icons'
 import { Screen } from '../../../components/Screen'
 import { MessageKey, useT } from '../../../i18n'
+import { liftName } from '../../../lib/weightlifting'
 import { ActiveSession, workoutService } from '../../../services/workout.service'
 import { useSessionPrefsStore } from '../../../store/useSessionPrefsStore'
 import { useWorkoutStore } from '../../../store/useWorkoutStore'
@@ -165,7 +166,7 @@ function UnfinishedStrip() {
           id: localId,
           dateTime: new Date(localStartedAt).toISOString(),
           setCount: localSets,
-          exerciseNames: localNames.filter((se) => !se.skipped).map((se) => se.exercise.name),
+          exerciseNames: localNames.filter((se) => !se.skipped).map((se) => liftName(se.exercise)),
         }
       : remote
   if (!active) return null

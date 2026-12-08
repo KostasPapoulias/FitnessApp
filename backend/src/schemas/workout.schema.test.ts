@@ -33,6 +33,8 @@ describe('logSetSchema', () => {
     rejects(logSetSchema, { ...strengthSet, lift: { madeReps: 1, start: 'roof' } })
     rejects(logSetSchema, { ...strengthSet, lift: { madeReps: 1, receive: 'flying' } })
     rejects(logSetSchema, { ...strengthSet, lift: {} })
+    accepts(logSetSchema, { ...strengthSet, lift: { madeReps: 0, receive: 'power', missReason: 'forward' } })
+    rejects(logSetSchema, { ...strengthSet, lift: { madeReps: 0, missReason: 'bad luck' } })
   })
 
   test('accepts an ordinary strength set', () => {

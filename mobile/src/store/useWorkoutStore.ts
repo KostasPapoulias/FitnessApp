@@ -9,7 +9,7 @@ import {
 import {
   buildSetPayload, CompletedSet, defaultSetsFor, firstLiveFrom, nextPosition, PlannedSet,
 } from '../lib/workout'
-import { LiftChoice, Receive, Start, variantKey } from '../lib/weightlifting'
+import { LiftChoice, liftName, Receive, Start, variantKey } from '../lib/weightlifting'
 import { FinishResult, PlanSuggestion, workoutService } from '../services/workout.service'
 import { Exercise } from '../types'
 
@@ -106,6 +106,8 @@ interface WorkoutActions {
   /** Add a weightlifting lift with its variant and opening sets */
   addLift: (exercise: Exercise, lift: LiftChoice, sets: PlannedSet[]) => void
   setLiftVariant: (exIdx: number, start: Start | null, receive: Receive | null) => void
+  /** Replace an exercise's sets in one go (a preset or the % builder) */
+  replaceSets: (exIdx: number, sets: PlannedSet[]) => void
   clearLastPrs: () => void
   removeExercise: (exerciseId: string) => void
   removeExerciseAt: (exIdx: number) => void
@@ -181,7 +183,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
         if (!next) return null
         return t('rest.nextLabel', {
           n: next.setIdx + 1,
-          name: selectedExercises[next.exIdx].exercise.name,
+          name: liftName(selectedExercises[next.exIdx].exercise),
         })
       }
 
@@ -219,6 +221,13 @@ export const useWorkoutStore = create<WorkoutStore>()(
           })),
 
         clearLastPrs: () => set({ lastPrs: [] }),
+
+        replaceSets: (exIdx, sets) =>
+          set((s) => ({
+            selectedExercises: mapAt(s.selectedExercises, exIdx, (se) =>
+              sets.length > 0 ? { ...se, edited: true, sets } : se,
+            ),
+          })),
 
         removeExercise: (exerciseId) =>
           set((s) => ({
@@ -422,10 +431,11 @@ export const useWorkoutStore = create<WorkoutStore>()(
             if (prs.length > 0) {
               const found: SessionPr[] = prs.map((pr) => ({
                 exerciseId: se.exercise.id,
-                exerciseName: se.exercise.name,
+                exerciseName: liftName(se.exercise),
                 liftStyle: se.exercise.liftStyle ?? null,
                 start: se.lift?.start ?? null,
-                receive: se.lift?.receive ?? null,
+                // As received: a PR caught in power belongs to the power variant
+                receive: se.lift?.receive ? (plan.receive ?? se.lift.receive) : null,
                 reps: pr.reps,
                 weight: pr.weight,
                 previous: pr.previous,

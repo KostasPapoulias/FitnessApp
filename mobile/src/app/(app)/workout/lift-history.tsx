@@ -3,21 +3,23 @@ import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { TrophyIcon } from '../../../components/icons'
 import { useT } from '../../../i18n'
-import { LiftStyle, variantParts } from '../../../lib/weightlifting'
+import { MISS_LABEL, MissReason, RECEIVE_LABEL, Receive } from '../../../lib/weightlifting'
 import { Best, LiftHistory, weightliftingService } from '../../../services/weightlifting.service'
 import { useWeightliftingStore } from '../../../store/useWeightliftingStore'
 import { useThemeColors } from '../../../theme/useThemeColors'
 
 /**
- * One lift's story: the bests per variant and rep count, then every session
- * with what was lifted, what was made, how it was received, and which sets
- * were PRs at the time. "When did I last hit 85?" is answered here.
+ * One lift's story: the bests per receive and rep count, then every session
+ * with what was lifted, what was made, how it was received when not as
+ * planned, why misses happened, and which sets were PRs at the time.
+ * "When did I last hit 85?" is answered here.
  */
 export default function LiftHistoryScreen() {
   const { t } = useT()
   const { teal } = useThemeColors()
   const { exerciseId, name } = useLocalSearchParams<{ exerciseId: string; name?: string }>()
-  const style = useWeightliftingStore((s) => s.lifts.find((l) => l.id === exerciseId)?.liftStyle ?? null)
+  // How the lift is meant to be received: sets caught another way are labelled
+  const planned = useWeightliftingStore((s) => s.lifts.find((l) => l.id === exerciseId)?.liftMeta?.receive ?? null)
   const [data, setData] = useState<LiftHistory | null>(null)
   const [error, setError] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -62,33 +64,34 @@ export default function LiftHistoryScreen() {
             <Text className="mt-1 text-xs text-brand-teal">{t('common.tryAgain')}</Text>
           </Pressable>
         )}
-        {data && <Bests bests={data.bests} style={style} />}
-        {data && <Sessions sessions={data.sessions} style={style} />}
+        {data && <Bests bests={data.bests} planned={planned} />}
+        {data && <Sessions sessions={data.sessions} planned={planned} />}
       </ScrollView>
     </View>
   )
 }
 
-/** "Classic", or the variant's notable parts: "Hang (knee) · Power" */
-function useVariantLabel(style: LiftStyle | null) {
+/** A variant key ('floor|power') as a label: how it was received, or "As planned" */
+function useVariantLabel(planned: string | null) {
   const { t } = useT()
-  return (start: string | null, receive: string | null) => {
-    const parts = variantParts(style, start, receive)
-    return parts.length ? parts.map((k) => t(k)).join(' · ') : t('wl.classic')
+  return (variant: string) => {
+    const receive = variant.split('|')[1] || null
+    return !receive || receive === planned ? t('wl.classic') : t(RECEIVE_LABEL[receive as Receive])
   }
 }
 
-function Bests({ bests, style }: { bests: Best[]; style: LiftStyle | null }) {
+function Bests({ bests, planned }: { bests: Best[]; planned: string | null }) {
   const { t, intl } = useT()
-  const label = useVariantLabel(style)
+  const label = useVariantLabel(planned)
   if (bests.length === 0) return null
 
   // One row per variant, its rep maxes side by side; classic first
   const byVariant = new Map<string, Best[]>()
   for (const b of bests) byVariant.set(b.variant, [...(byVariant.get(b.variant) ?? []), b])
+  // As planned first, then the other ways it was received
   const variants = [...byVariant.keys()].sort((a, b) => {
-    const classic = (v: string) => variantParts(style, ...(v.split('|') as [string, string])).length === 0
-    return Number(classic(b)) - Number(classic(a)) || a.localeCompare(b)
+    const asPlanned = (v: string) => label(v) === t('wl.classic')
+    return Number(asPlanned(b)) - Number(asPlanned(a)) || a.localeCompare(b)
   })
 
   return (
@@ -96,11 +99,10 @@ function Bests({ bests, style }: { bests: Best[]; style: LiftStyle | null }) {
       <Text className="mb-3 text-[11px] font-bold tracking-[1.4px] text-dark-300">{t('wl.bests')}</Text>
       <View className="gap-2.5">
         {variants.map((v) => {
-          const [start, receive] = v ? v.split('|') : [null, null]
           const rows = byVariant.get(v)!.sort((a, b) => a.reps - b.reps)
           return (
             <View key={v} className="rounded-card border border-dark-600 bg-dark-800 px-4 py-3">
-              <Text className="mb-2 text-sm font-bold text-dark-100">{label(start || null, receive || null)}</Text>
+              <Text className="mb-2 text-sm font-bold text-dark-100">{label(v)}</Text>
               <View className="flex-row flex-wrap gap-2">
                 {rows.map((b) => (
                   <View key={b.reps} className="rounded-badge bg-dark-700 px-2.5 py-1.5">
@@ -121,9 +123,8 @@ function Bests({ bests, style }: { bests: Best[]; style: LiftStyle | null }) {
   )
 }
 
-function Sessions({ sessions, style }: { sessions: LiftHistory['sessions']; style: LiftStyle | null }) {
+function Sessions({ sessions, planned }: { sessions: LiftHistory['sessions']; planned: string | null }) {
   const { t, intl } = useT()
-  const label = useVariantLabel(style)
 
   return (
     <View>
@@ -141,7 +142,9 @@ function Sessions({ sessions, style }: { sessions: LiftHistory['sessions']; styl
               </Text>
               {s.sets.map((set) => {
                 const missed = set.reps - set.madeReps
-                const parts = variantParts(style, set.start, set.receive)
+                // Only worth a word when it wasn't received as planned
+                const caught = set.receive && set.receive !== planned ? t(RECEIVE_LABEL[set.receive as Receive]) : null
+                const why = missed > 0 && set.missReason ? t(MISS_LABEL[set.missReason as MissReason]) : null
                 const pr = set.prs.find((p) => p.previous != null) ?? set.prs[0]
                 return (
                   <View key={set.setNumber} className="flex-row items-center gap-2 py-1">
@@ -152,9 +155,9 @@ function Sessions({ sessions, style }: { sessions: LiftHistory['sessions']; styl
                     <Text className={`text-xs ${missed > 0 ? 'text-brand-red' : 'text-brand-green'}`}>
                       {missed > 0 ? `${set.madeReps}/${set.reps} · ${t('wl.missed')}` : '✓'}
                     </Text>
-                    {parts.length > 0 && (
+                    {(caught || why) && (
                       <Text numberOfLines={1} className="flex-1 text-xs text-dark-400">
-                        {label(set.start, set.receive)}
+                        {[caught && t('wl.receivedAs', { receive: caught }), why].filter(Boolean).join(' · ')}
                       </Text>
                     )}
                     {pr && (

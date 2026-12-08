@@ -1,47 +1,46 @@
+import { useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useT } from '../../i18n'
 import {
-  Experience, liftOptions, nextLiftLoad, percentOf, RECEIVE_LABEL, Receive, START_LABEL, Start,
+  applyPreset, BASE_LABEL, buildUp, liftName, nextLiftLoad, percentOf, Preset, prescribe,
+  presetsFor, weightForPercent,
 } from '../../lib/weightlifting'
-import { BOUNDS, clamp } from '../../lib/workout'
+import { BOUNDS, clamp, PlannedSet } from '../../lib/workout'
+import { useFatigueStore } from '../../store/useFatigueStore'
 import { SelectedExercise, useWorkoutStore } from '../../store/useWorkoutStore'
-import { useWeightliftingStore } from '../../store/useWeightliftingStore'
-import { ModalityIcon } from '../icons'
 import { NumberInput } from './NumberInput'
 import { StepButton } from './Stepper'
 
 /**
- * A weightlifting lift on the plan screen. Unlike a strength exercise there's
- * no RPE: each set is a weight, with its share of your max beside it, and the
- * rest follows the intensity unless you set it yourself.
+ * A weightlifting lift on the plan screen. Three ways to set it up:
+ *   1. Suggested: what a coach would write for this kind of lift (technique,
+ *      volume, heavy, build to a single, PR attempt).
+ *   2. Build it yourself: sets × reps @ %, or a build-up from one % to another.
+ *   3. Fine-tune any set: reps, kg, or tap its % and type a new one.
+ * No RPE: a lift set is a weight, with its share of your max beside it.
  */
 export function LiftPlanCard({ se, ei }: { se: SelectedExercise; ei: number }) {
   const { t, tn } = useT()
-  const experience: Experience = useWeightliftingStore((s) => s.summary?.experience) ?? 'intermediate'
-  const updateSet = useWorkoutStore((s) => s.updateSet)
-  const removeSet = useWorkoutStore((s) => s.removeSet)
-  const addSet = useWorkoutStore((s) => s.addSet)
-  const copySetDown = useWorkoutStore((s) => s.copySetDown)
-  const setExerciseRest = useWorkoutStore((s) => s.setExerciseRest)
-  const setLiftVariant = useWorkoutStore((s) => s.setLiftVariant)
-  const removeExerciseAt = useWorkoutStore((s) => s.removeExerciseAt)
+  const { updateSet, removeSet, addSet, copySetDown, setExerciseRest, removeExerciseAt, replaceSets } =
+    useWorkoutStore.getState()
 
   const ex = se.exercise
   const lift = se.lift!
   const max = lift.max?.weight ?? null
-  const style = ex.liftStyle ?? null
   const rest = se.sets[0]?.restSeconds ?? 120
+  const baseLift = t(BASE_LABEL[ex.liftBase!])
 
   return (
     <View className="overflow-hidden rounded-card border border-dark-600 bg-dark-800">
-      <View className="flex-row items-center gap-3 px-4 pb-3 pt-4">
-        <View className="h-10 w-10 items-center justify-center rounded-[10px] bg-dark-700">
-          <ModalityIcon modality="Weightlifting" className="h-5 w-5 text-dark-300" />
-        </View>
+      <View className="flex-row items-start gap-3 px-4 pb-3 pt-4">
         <View className="min-w-0 flex-1">
-          <Text numberOfLines={1} className="text-base font-bold text-dark-100">{ex.name}</Text>
+          <Text className="text-base font-bold text-dark-100">{liftName(ex)}</Text>
           <Text className={`mt-0.5 text-xs ${lift.max?.estimated ? 'italic text-dark-400' : 'text-dark-300'}`}>
-            {!lift.max ? t('wl.noMax') : lift.max.estimated ? t('wl.maxEstimate', { kg: lift.max.weight }) : t('wl.max', { kg: lift.max.weight })}
+            {!lift.max
+              ? t('wl.pctOfLiftNone', { lift: baseLift })
+              : lift.max.estimated
+                ? t('wl.pctOfLiftEstimate', { lift: baseLift, kg: lift.max.weight })
+                : t('wl.pctOfLift', { lift: baseLift, kg: lift.max.weight })}
           </Text>
         </View>
         <Text className="text-xs text-dark-300">{tn('calendar.sets', se.sets.length)}</Text>
@@ -49,31 +48,15 @@ export function LiftPlanCard({ se, ei }: { se: SelectedExercise; ei: number }) {
 
       {!lift.max && <Text className="-mt-1 px-4 pb-3 text-[11.5px] leading-snug text-dark-400">{t('wl.noMaxHint')}</Text>}
 
-      {/* Variant: where the bar starts, how it's received. Fewer options for beginners */}
-      {style && (
-        <View className="gap-2 pb-3">
-          <ChipRow
-            label={t('wl.startLabel')}
-            options={withCurrent(liftOptions(style, experience).starts, lift.start)}
-            value={lift.start}
-            labelOf={(o) => t(START_LABEL[o])}
-            onChange={(start) => setLiftVariant(ei, start, lift.receive)}
-          />
-          <ChipRow
-            label={t('wl.receiveLabel')}
-            options={withCurrent(liftOptions(style, experience).receives, lift.receive)}
-            value={lift.receive}
-            labelOf={(o) => t(RECEIVE_LABEL[o])}
-            onChange={(receive) => setLiftVariant(ei, lift.start, receive)}
-          />
-        </View>
-      )}
+      <Presets se={se} onApply={(sets) => replaceSets(ei, sets)} />
+      <Builder max={max} onApply={(sets) => replaceSets(ei, sets)} />
 
-      <View className="flex-row items-center gap-1 px-4 py-1">
+      {/* The sets themselves */}
+      <View className="mt-1 flex-row items-center gap-1 px-4 py-1">
         <View className="w-[22px]" />
         <Text className="flex-1 text-center text-[10px] tracking-wider text-dark-400">{t('plan.colReps')}</Text>
         <Text className="flex-[1.3] text-center text-[10px] tracking-wider text-dark-400">KG</Text>
-        <Text className="w-[40px] text-center text-[10px] tracking-wider text-dark-400">%</Text>
+        <Text className="w-[46px] text-center text-[10px] tracking-wider text-dark-400">%</Text>
         <View className="w-[24px]" />
       </View>
 
@@ -107,12 +90,20 @@ export function LiftPlanCard({ se, ei }: { se: SelectedExercise; ei: number }) {
                 />
                 <StepButton label="+" onPress={() => updateSet(ei, si, { weight: nextLiftLoad(s.weight, 1, max) })} />
               </View>
-              <Text
-                className={`w-[40px] text-center text-[13px] font-bold ${pct != null && pct >= 90 ? 'text-brand-orange' : 'text-dark-300'}`}
-                style={{ fontVariant: ['tabular-nums'] }}
-              >
-                {pct != null ? `${pct}` : '—'}
-              </Text>
+              {/* Type a % and the kg follows (needs a max) */}
+              <View className={`w-[46px] rounded-badge ${max ? 'bg-dark-700' : ''}`}>
+                {max && pct != null ? (
+                  <NumberInput
+                    kind="percent"
+                    value={pct}
+                    onChange={(p) => updateSet(ei, si, { weight: weightForPercent(max, p) })}
+                    accessibilityLabel={`${t('live.setLabel', { n: si + 1 })} %`}
+                    className={`py-1 text-[13px] ${pct >= 90 ? 'text-brand-orange' : 'text-dark-200'}`}
+                  />
+                ) : (
+                  <Text className="text-center text-[13px] text-dark-400">—</Text>
+                )}
+              </View>
               <Pressable
                 onPress={() => removeSet(ei, si)}
                 disabled={se.sets.length <= 1}
@@ -131,13 +122,12 @@ export function LiftPlanCard({ se, ei }: { se: SelectedExercise; ei: number }) {
           </View>
         )
       })}
+      {max != null && <Text className="px-4 pt-1 text-[10.5px] text-dark-400">{t('wl.pctTap')}</Text>}
 
-      {/* Rest: by intensity until you set it; the first tap starts from 2:00 */}
+      {/* Rest: a suggestion by intensity unless set by hand; the timer never forces it */}
       <View className="mx-4 mt-2 flex-row items-center justify-between border-t border-dark-600 py-3">
         <View className="flex-1 pr-2">
-          <Text className="text-[13.5px] text-dark-200">
-            ⏱️ {se.restManual ? t('plan.restBetween') : t('wl.restAuto')}
-          </Text>
+          <Text className="text-[13.5px] text-dark-200">⏱️ {se.restManual ? t('plan.restBetween') : t('wl.restAuto')}</Text>
           {!se.restManual && <Text className="mt-0.5 text-[11px] text-dark-400">{t('wl.restAutoHint')}</Text>}
         </View>
         <View className="flex-row items-center gap-1.5">
@@ -167,38 +157,132 @@ export function LiftPlanCard({ se, ei }: { se: SelectedExercise; ei: number }) {
   )
 }
 
-/** The options to show: the experience's list, plus the current choice if it isn't in it */
-const withCurrent = <T extends string>(options: T[], current: T | null): T[] =>
-  current && !options.includes(current) ? [...options, current] : options
+/**
+ * Suggested sessions for this kind of lift. The PR attempt shows only on a
+ * lift that has a max, and it says what today's readiness thinks of it.
+ */
+function Presets({ se, onApply }: { se: SelectedExercise; onApply: (sets: PlannedSet[]) => void }) {
+  const { t } = useT()
+  const readiness = useFatigueStore((s) => (s.loaded ? s.readinessScore : null))
+  const max = se.lift?.max?.weight ?? null
+  const presets = presetsFor(se.exercise.liftMeta)
+  if (presets.length === 0) return null
 
-function ChipRow<T extends Start | Receive>({
-  label, options, value, labelOf, onChange,
+  const detail = (p: Preset) =>
+    p.pr
+      ? max ? t('wl.presetPr', { kg: Math.floor(max) + 1 }) : t('wl.presetBaseline')
+      : p.toPct != null
+        ? t('wl.presetBuild', { sets: p.sets, reps: p.reps, from: p.pct, to: p.toPct })
+        : t('wl.presetStraight', { sets: p.sets, reps: p.reps, pct: p.pct })
+  const hasPr = presets.some((p) => p.pr)
+
+  return (
+    <View className="pb-2">
+      <Text className="mb-1.5 px-4 text-[10px] font-bold tracking-wider text-dark-400">{t('wl.suggested')}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-4">
+        {presets.map((p) => (
+          <Pressable
+            key={p.id}
+            onPress={() => onApply(applyPreset(p, max))}
+            className={`rounded-btn border px-3 py-2 active:opacity-70 ${p.pr ? 'border-brand-yellow/50 bg-brand-yellow/10' : 'border-dark-600 bg-dark-700'}`}
+          >
+            <Text className={`text-xs font-bold ${p.pr ? 'text-brand-yellow' : 'text-dark-100'}`}>{t(p.label)}</Text>
+            <Text className="mt-0.5 text-[11px] text-dark-300">{detail(p)}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      {hasPr && (
+        <Text className="mt-1.5 px-4 text-[11px] leading-snug text-dark-400">
+          {!max
+            ? t('wl.baseline')
+            : readiness == null
+              ? ''
+              : readiness >= 70
+                ? t('wl.prReady', { score: readiness })
+                : t('wl.prReadinessLow', { score: readiness })}
+        </Text>
+      )}
+    </View>
+  )
+}
+
+/** sets × reps @ %, or a build-up from one % to another; replaces the sets */
+function Builder({ max, onApply }: { max: number | null; onApply: (sets: PlannedSet[]) => void }) {
+  const { t } = useT()
+  const [mode, setMode] = useState<'same' | 'build'>('same')
+  const [sets, setSets] = useState(5)
+  const [reps, setReps] = useState(2)
+  const [pct, setPct] = useState(70)
+  const [toPct, setToPct] = useState(85)
+
+  const build = () => (mode === 'build' && max ? buildUp(sets, reps, pct, toPct, max) : prescribe(sets, reps, pct, max))
+  const preview = build()
+  const kgLine = !max
+    ? ''
+    : mode === 'build'
+      ? t('wl.applyRange', { from: preview[0].weight, to: preview[preview.length - 1].weight })
+      : t('wl.applyEquals', { kg: preview[0].weight })
+
+  return (
+    <View className="mx-4 my-2 rounded-btn border border-dark-600 bg-dark-700/50 p-3">
+      <View className="mb-2.5 flex-row items-center justify-between">
+        <Text className="text-[10px] font-bold tracking-wider text-dark-400">{t('wl.build')}</Text>
+        {max != null && (
+          <View className="flex-row rounded-full border border-dark-600 bg-dark-800 p-0.5">
+            {(['same', 'build'] as const).map((m) => (
+              <Pressable
+                key={m}
+                onPress={() => setMode(m)}
+                className={`rounded-full px-2.5 py-1 ${mode === m ? 'bg-brand-teal' : ''}`}
+              >
+                <Text className={`text-[11px] font-semibold ${mode === m ? 'text-black' : 'text-dark-300'}`}>
+                  {t(m === 'same' ? 'wl.sameWeight' : 'wl.buildUp')}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </View>
+      {/* Three counters fit a row; a build-up's four wrap into two rows */}
+      <View className="flex-row flex-wrap justify-between gap-y-2">
+        <Counter half={mode === 'build'} label={t('wl.setsLabel')} value={sets} onChange={(v) => setSets(clamp(v, mode === 'build' ? 2 : 1, 12))} />
+        <Counter half={mode === 'build'} label={t('wl.repsLabel')} value={reps} onChange={(v) => setReps(clamp(v, 1, 10))} />
+        {max != null && <Counter half={mode === 'build'} label={t('wl.pctLabel')} value={pct} step={5} onChange={(v) => setPct(clamp(v, 20, 130))} />}
+        {max != null && mode === 'build' && (
+          <Counter half label={t('wl.toPctLabel')} value={toPct} step={5} onChange={(v) => setToPct(clamp(v, 20, 130))} />
+        )}
+      </View>
+      <Pressable
+        onPress={() => onApply(build())}
+        className="mt-3 flex-row items-center justify-center gap-2 rounded-btn bg-brand-teal py-2.5 active:opacity-80"
+      >
+        <Text className="text-[13px] font-extrabold text-black">{t('wl.apply', { sets: mode === 'build' ? Math.max(2, sets) : sets, reps })}</Text>
+        {kgLine ? <Text className="text-[12px] font-semibold text-black/70">{kgLine}</Text> : null}
+      </Pressable>
+    </View>
+  )
+}
+
+function Counter({
+  label, value, onChange, step = 1, half = false,
 }: {
   label: string
-  options: T[]
-  value: T | null
-  labelOf: (o: T) => string
-  onChange: (o: T) => void
+  value: number
+  onChange: (v: number) => void
+  step?: number
+  /** Two per row instead of three */
+  half?: boolean
 }) {
   return (
-    <View>
-      <Text className="mb-1.5 px-4 text-[10px] font-bold tracking-wider text-dark-400">{label}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-4">
-        {options.map((o) => {
-          const on = o === value
-          return (
-            <Pressable
-              key={o}
-              onPress={() => onChange(o)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-              className={`rounded-full border px-3 py-1.5 ${on ? 'border-brand-teal bg-brand-teal' : 'border-dark-600 bg-dark-700'}`}
-            >
-              <Text className={`text-xs font-semibold ${on ? 'text-black' : 'text-dark-300'}`}>{labelOf(o)}</Text>
-            </Pressable>
-          )
-        })}
-      </ScrollView>
+    <View className={`items-center rounded-btn border border-dark-600 bg-dark-800 py-2 ${half ? 'w-[48.5%]' : 'w-[32%]'}`}>
+      <Text className="text-[9.5px] font-bold tracking-wider text-dark-400">{label}</Text>
+      <View className="mt-1 flex-row items-center gap-1">
+        <StepButton label="−" onPress={() => onChange(value - step)} />
+        <Text className="min-w-[30px] text-center text-[15px] font-extrabold text-dark-100" style={{ fontVariant: ['tabular-nums'] }}>
+          {value}
+        </Text>
+        <StepButton label="+" onPress={() => onChange(value + step)} />
+      </View>
     </View>
   )
 }

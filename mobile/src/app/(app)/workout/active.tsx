@@ -12,7 +12,7 @@ import { StepButton } from '../../../components/workout/Stepper'
 import { useNow } from '../../../hooks/useNow'
 import { MessageKey, useT } from '../../../i18n'
 import { hapticRestComplete, hapticSetLogged, prepareRestAlerts } from '../../../lib/restAlert'
-import { percentOf, restForPercent } from '../../../lib/weightlifting'
+import { liftName, percentOf, restForPercent } from '../../../lib/weightlifting'
 import {
   BOUNDS, clamp, firstLiveFrom, fmtTime, isFinalSet, isSetDone, nextLoad, nextPosition, rpeColor, rpeTint,
 } from '../../../lib/workout'
@@ -148,6 +148,8 @@ export default function ActiveWorkout() {
               : t('rest.setLogged', { n: setIdx + 1, reps: plan.reps, kg: plan.weight, rpe: plan.rpe })
           }
           workoutTime={fmtTime(elapsed)}
+          // Lifts rest as a guide (count up, you decide); strength counts down
+          mode={current.lift ? 'guide' : 'countdown'}
           onDone={() => {
             if (haptic) void hapticRestComplete()
             if (!useWorkoutStore.getState().advance()) goFinish()
@@ -237,7 +239,7 @@ export default function ActiveWorkout() {
           }
         })()
       : {
-          title: selected[next.exIdx].exercise.name,
+          title: liftName(selected[next.exIdx].exercise),
           detail: t('live.nextExerciseDetail', { sets: selected[next.exIdx].sets.length }),
         }
 
@@ -274,7 +276,7 @@ export default function ActiveWorkout() {
           </View>
         </View>
 
-        <Text numberOfLines={2} className="mt-4 text-[22px] font-extrabold text-dark-100">{ex.name}</Text>
+        <Text numberOfLines={2} className="mt-4 text-[22px] font-extrabold text-dark-100">{liftName(ex)}</Text>
         <Text numberOfLines={1} className="mt-0.5 text-[12.5px] text-dark-300">
           {ex.muscles.map((m) => m.name).join(' · ')}
         </Text>

@@ -5,41 +5,58 @@ Written Dec 2026 while building phase 1. The section **For the AI coach** is
 meant to be pasted into (or loaded by) the coach's system prompt when the AI is
 extended to weightlifting.
 
-## What exists (phase 1)
+## What exists
 
 - **Modality "Weightlifting"**, separate from Strength. The athlete picks lifts,
-  not muscle groups.
-- **Lifts** (`prisma/exercise-catalogue.ts`, `LIFTS`): Snatch, Clean, Jerk,
-  Clean & Jerk, Clean Pull, Snatch Balance, plus the existing Barbell Overhead
-  Squat, Front Squat and Full (back) Squat, linked rather than duplicated.
-  `Exercise.liftBase` names the max a percentage refers to; `liftStyle` names
-  which options the lift takes. The WOD "Clean and Jerk" / "Snatch Pull" rows
-  are untouched because metcons use them.
-- **Variants are options on the set, not separate exercises**: start (floor,
-  hang above / at / below the knee, blocks; front or behind the neck for the
-  jerk) and receive (squat, power, muscle, split; push for the jerk).
-  Beginners are offered fewer options than advanced lifters (mobile
-  `lib/weightlifting.ts`).
-- **Sets**: a lift set is a STRENGTH set (weight × reps, so volume, fatigue and
-  history work unchanged) plus a `SetLift` row: `madeReps`, `start`, `receive`.
-  Every rep's make / miss is logged; a miss still costs fatigue.
-- **Records**: hand-entered bests (setup) are `LiftRecord`s. Bests from logged
-  sets are never stored: they're computed from `SetLift`, so deleting a session
-  can't leave a stale PR.
-- **Bests and PRs** (`services/weightlifting.service.ts`): any made rep proves a
-  single at that weight; a set with every rep made also proves an N-rep best.
-  Bests are kept per lift × variant × rep count. A set is a PR when it beats
-  the best for its key; a first best is reported with `previous: null`.
-  POST `/workout/sessions/:id/sets` answers with `prs`.
-- **Maxes**: a lift's max is its best classic single (floor, squat or split
-  receive; any jerk from the front). A C&J also proves the clean and the jerk.
-  Missing maxes are estimated (below) and always marked `source: 'estimate'`.
-- **Experience** (`WeightliftingProfile`): beginner / intermediate / advanced,
-  separate from the general fitness level.
-- **Loading steps** (mobile): 2.5 kg normally (the small change plates); 1 kg
-  within the top 10% of the max, where PRs are made.
-- **Rest by intensity**: 1:30 below 75%, 2:00 from 75%, 3:00 from 85%, unless
-  the athlete sets it by hand.
+  not muscle groups, grouped by family: snatch, clean, jerk, clean & jerk,
+  squats & strength.
+- **The lift library** (`prisma/exercise-catalogue.ts`, `LIFTS`): 59 lifts,
+  following Catalyst Athletics' categories. Each variation is its own lift,
+  the way programs write them, so each keeps its own bests:
+  - Snatch: snatch, power, hang (above / below knee), hang power, hip, block,
+    block power, pause, no-feet, deficit, tall, muscle, tall muscle, overhead
+    squat, snatch balance, heaving snatch balance, drop snatch, pressing
+    snatch balance, Sots press, snatch push press, snatch pull, high pull,
+    snatch deadlift, halting snatch deadlift.
+  - Clean: clean, power, hang (above / below knee), hang power, hip, block,
+    block power, pause, no-feet, tall, muscle, clean pull, high pull, clean
+    deadlift, halting clean deadlift.
+  - Jerk: jerk (split), power, push, squat, behind-the-neck, pause, jerk
+    balance, jerk dip, push press, behind-the-neck push press, strict press.
+  - Clean & jerk; squats & strength: back squat, front squat, pause front
+    squat, deadlift, Romanian deadlift, good morning.
+  `Exercise.liftBase` is the max a lift's % refers to (a hang power snatch is
+  planned in % of the snatch); `liftStyle` names the receive options;
+  `liftMeta` holds family, role, preset start / planned receive, the lifter's
+  name for linked rows ("Back Squat"), whether it defines its base's max, and
+  default percentages. Existing rows (squats, deadlift, RDL, good morning, the
+  WOD power clean, snatch pull and overhead squat) are linked, not duplicated.
+- **Maxes**: snatch, clean, jerk, C&J, front squat, back squat, deadlift.
+  A base's max is the best classic single of the lift that defines it (the
+  Snatch, never a power or hang snatch). Missing maxes are estimated from the
+  others and experience, always marked as estimates. Squats and the deadlift
+  can also take a rep-based estimate.
+- **Building a workout** (mobile `lib/weightlifting.ts`, `LiftPlanCard`):
+  - suggested sessions per kind of lift (technique, volume, heavy, build to a
+    single, PR attempt; pulls at 90 / 100 / 110%; squats; presses; drills);
+  - "build it yourself": sets × reps @ %, or a build-up from one % to another;
+  - every set's % can be typed; kg follows. Steps are 2.5 kg, 1 kg in the top
+    10% of the max;
+  - the PR attempt (lifts that define a max): singles at 70 / 80 / 87 / 93%,
+    then max + 1 kg, with today's readiness as a note; without a max, a build
+    to a heavy single to set a baseline.
+- **Live**: per set, how it was received (a snatch caught in power is logged
+  as power, and its PR belongs to that receive), made / missed per rep, and
+  why a miss happened (forward, behind, pressed out, hesitated, early arm
+  pull, footwork, other).
+- **Rest is a guide, not a countdown**: it counts up from the end of the set,
+  fills toward the suggested rest (1:30 light, 2:00 from 75%, 3:00 from 85%),
+  buzzes once when that's reached, and never moves on by itself.
+- **Sets**: a lift set is a STRENGTH set (weight × reps) plus a `SetLift` row:
+  `madeReps`, `start`, `receive`, `missReason`.
+- **Records**: hand-entered bests are `LiftRecord`s; bests from logged sets
+  are computed from `SetLift`, never stored. A PR is a heavier made weight for
+  the same lift, received the same way, at the same rep count.
 - **API**: `GET /api/weightlifting/summary`, `PUT /api/weightlifting/profile`,
   `GET /api/weightlifting/lifts/:exerciseId/history`, and
   `GET /api/exercises?lifts=true`.
@@ -102,17 +119,17 @@ weights familiar, one cue per lift, low-stakes mock meets.
 
 ## Phases
 
-1. **Core (done)**: modality, lifts with options, records and experience in
-   setup, % plan, made / missed per rep, receive type, rest by intensity, PR
-   detection, per-lift history.
-2. **Training**: warm-up generator and custom warm-ups, complexes, session
-   types, suggestions ("a double at 80% = 64 kg"; "PR window": readiness good,
-   recent heavy makes, nothing maximal for a few days), the technique estimate
-   from the ratios, a Prilepin volume hint.
-3. **Mental side**: miss reasons (forward, behind, early arm pull,
-   didn't commit / hesitated, footwork), comfort zone (heaviest % with ≥ 80%
-   make rate), a cue per lift, mock meet mode (three attempts, competition clock).
-4. **Coach**: entering a coach's program; the AI coach (below).
+1. **Core and building (done)**: library, records and experience, % builder,
+   presets, PR attempt, receive and miss reason per set, guide rest, history.
+2. **Next**: warm-ups (general, barbell drills like the Burgener warm-up, and
+   ramps to the first work set; generated per lift or your own), complexes
+   (clean + front squat + jerk as one set), "last time" suggestions (+2.5 kg
+   after an all-made session at the same %), the technique estimate from the
+   ratios, a Prilepin volume hint, saving a built workout as a plan.
+3. **Mental side**: comfort zone (heaviest % with ≥ 80% make rate), miss
+   patterns from the reasons already logged, a cue per lift, mock meet mode
+   (three attempts, competition clock).
+4. **Coach**: a coach's program; the AI coach (below).
 
 ## For the AI coach
 
@@ -148,6 +165,12 @@ weights familiar, one cue per lift, low-stakes mock meets.
 
 ## Sources
 
+- [Exercise Library — Catalyst Athletics](https://www.catalystathletics.com/exercises/) (the lift families and variations)
+- [Drop Snatch](https://www.catalystathletics.com/exercise/312/Drop-Snatch/), [Pressing Snatch Balance](https://www.catalystathletics.com/exercise/81/Pressing-Snatch-Balance/), [Muscle Snatch](https://www.catalystathletics.com/exercise/96/Muscle-Snatch/), [Snatch Deadlift](https://www.catalystathletics.com/exercise/187/Snatch-Deadlift/) — Catalyst Athletics
+- [All Hang Positions — Catalyst Athletics](https://catalystathletics.com/article/1917/All-Hang-Positions-Great-Small/)
+- [Split Jerk, Power Jerk, Squat Jerk: Why & Who — Catalyst Athletics](https://www.catalystathletics.com/article/2194/Split-Jerk-Power-Jerk-Squat-Jerk-Why-Who/)
+- [The Trouble with Pulls: Snatch & Clean Pull Weights — Catalyst Athletics](https://catalystathletics.com/article/1728/The-Trouble-with-Pulls-Snatch-Clean-Pull-Weights/)
+- [What your deadlift-to-squat ratio can tell you about your Olympic lifts — Breaking Muscle](https://breakingmuscle.com/what-your-deadlift-to-squat-ratio-can-tell-you-about-your-olympic-lifts/) (power versions ≈ 85% of the full lift)
 - [Prilepin's Table for Olympic Weightlifting — Catalyst Athletics](https://catalystathletics.com/article/2229/Prilepins-Table-for-Olympic-Weightlifting/)
 - [On The Minute Cycle — Catalyst Athletics](https://catalystathletics.com/olympic-weightlifting-training-program/54/On-The-Minute-Cycle)
 - [Effect of 2- vs 3-minute rest on maximal clean technique and performance (Ammar et al.)](https://digitalcommons.georgiasouthern.edu/health-kinesiology-facpubs/205)

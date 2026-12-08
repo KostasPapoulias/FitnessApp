@@ -162,6 +162,13 @@ const applyRenames = async (): Promise<number> => {
   return renames.length;
 };
 
+/** JSON with sorted keys: Postgres reorders jsonb keys, so plain stringify never matches. */
+const stableJson = (value: unknown): string =>
+  JSON.stringify(value, (_key, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+      : v);
+
 // ── exercises ──────────────────────────────────────────────────────────────
 const seedExercises = async (modalities: Map<string, string>) => {
   // Scoped to catalogue rows (createdByUserId null), so a user's custom
@@ -172,7 +179,7 @@ const seedExercises = async (modalities: Map<string, string>) => {
       id: true, name: true, modalityId: true, description: true,
       damageFactor: true, referenceSpeedKmh: true, loadFactor: true,
       cardioTracking: true, referenceCadenceRpm: true, repUnit: true,
-      liftBase: true, liftStyle: true,
+      liftBase: true, liftStyle: true, liftMeta: true,
     },
   });
   const byName = new Map(existing.map(e => [e.name, e]));
@@ -189,10 +196,17 @@ const seedExercises = async (modalities: Map<string, string>) => {
     repUnit: repUnitFor(ex.name),
     liftBase: LIFTS[ex.name]?.base ?? null,
     liftStyle: LIFTS[ex.name]?.style ?? null,
+    liftMeta: (LIFTS[ex.name]?.meta ?? null) as Prisma.InputJsonValue | null,
   }));
+  // Json columns take DbNull, not null, to store SQL NULL
+  const metaValue = (m: Prisma.InputJsonValue | null) => m ?? Prisma.DbNull;
 
   const missing = desired.filter(d => !byName.has(d.name));
-  if (missing.length) await prisma.exercise.createMany({ data: missing });
+  if (missing.length) {
+    await prisma.exercise.createMany({
+      data: missing.map(d => ({ ...d, liftMeta: metaValue(d.liftMeta) })),
+    });
+  }
 
   // Only rows that differ, so an unchanged re-run writes nothing
   const changed = desired.filter(d => {
@@ -207,7 +221,8 @@ const seedExercises = async (modalities: Map<string, string>) => {
       || row.referenceCadenceRpm !== d.referenceCadenceRpm
       || row.repUnit !== d.repUnit
       || row.liftBase !== d.liftBase
-      || row.liftStyle !== d.liftStyle;
+      || row.liftStyle !== d.liftStyle
+      || stableJson(row.liftMeta ?? null) !== stableJson(d.liftMeta);
   });
 
   await runBatched(changed.map(d => prisma.exercise.update({
@@ -223,6 +238,7 @@ const seedExercises = async (modalities: Map<string, string>) => {
       repUnit: d.repUnit,
       liftBase: d.liftBase,
       liftStyle: d.liftStyle,
+      liftMeta: metaValue(d.liftMeta),
     },
   })));
 

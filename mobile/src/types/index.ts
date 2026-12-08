@@ -115,6 +115,8 @@ export interface Exercise {
    */
   liftBase?: import('../lib/weightlifting').LiftBase | null
   liftStyle?: import('../lib/weightlifting').LiftStyle | null
+  /** Family, role, preset start / receive, display name, default % */
+  liftMeta?: import('../lib/weightlifting').LiftMeta | null
   /** Typical speed (km/h), for distance → work. Not an indicator of pace support — see cardioTracking. */
   referenceSpeedKmh?: number | null
   /**

@@ -41,7 +41,10 @@ export interface LiftHistory {
       reps: number
       madeReps: number
       start: string | null
+      /** How it was actually received */
       receive: string | null
+      /** Why the missed rep(s) were missed, if a rep was missed */
+      missReason: string | null
       /** New bests this set set at the time; previous null = first record */
       prs: { reps: number; previous: number | null }[]
     }[]

@@ -10,27 +10,32 @@ export const EXPERIENCES = ['beginner', 'intermediate', 'advanced'] as const
 export type Experience = typeof EXPERIENCES[number]
 
 export const LIFT_BASES = [
-  'SNATCH', 'CLEAN', 'JERK', 'CLEAN_AND_JERK', 'FRONT_SQUAT', 'BACK_SQUAT',
+  'SNATCH', 'CLEAN', 'JERK', 'CLEAN_AND_JERK', 'FRONT_SQUAT', 'BACK_SQUAT', 'DEADLIFT',
 ] as const
 export type LiftBase = typeof LIFT_BASES[number]
 
 export type LiftStyle = 'snatch' | 'clean' | 'jerk'
 
 export const STARTS = [
-  'floor', 'hang_above_knee', 'hang_knee', 'hang_below_knee', 'blocks', 'front', 'behind_neck',
+  'floor', 'hang_above_knee', 'hang_knee', 'hang_below_knee', 'blocks', 'hip', 'tall', 'front', 'behind_neck',
 ] as const
 export const RECEIVES = ['squat', 'power', 'muscle', 'split', 'push'] as const
 export type Start = typeof STARTS[number]
 export type Receive = typeof RECEIVES[number]
 
+/** Why a rep was missed: the common faults coaches name */
+export const MISS_REASONS = [
+  'forward', 'behind', 'press_out', 'hesitated', 'early_arms', 'footwork', 'other',
+] as const
+
 /** The options each style takes. The first of each is the classic (competition) form. */
 export const STYLE_OPTIONS: Record<LiftStyle, { starts: Start[]; receives: Receive[] }> = {
   snatch: {
-    starts: ['floor', 'hang_above_knee', 'hang_knee', 'hang_below_knee', 'blocks'],
+    starts: ['floor', 'hang_above_knee', 'hang_knee', 'hang_below_knee', 'blocks', 'hip', 'tall'],
     receives: ['squat', 'power', 'split', 'muscle'],
   },
   clean: {
-    starts: ['floor', 'hang_above_knee', 'hang_knee', 'hang_below_knee', 'blocks'],
+    starts: ['floor', 'hang_above_knee', 'hang_knee', 'hang_below_knee', 'blocks', 'hip', 'tall'],
     receives: ['squat', 'power', 'split', 'muscle'],
   },
   jerk: {
@@ -226,14 +231,26 @@ export const fillMaxes = (
   return m
 }
 
+/** A lift as the max-finder needs it. `definesMax`: its best classic single IS the base's max. */
+export interface LiftInfo {
+  base: LiftBase
+  style: string | null
+  definesMax: boolean
+}
+
+/** The bases whose max may come from a rep-based estimate (trained in sets of 3–5) */
+export const STRENGTH_BASES = ['FRONT_SQUAT', 'BACK_SQUAT', 'DEADLIFT'] as const
+export type StrengthBase = typeof STRENGTH_BASES[number]
+
 /**
- * The known maxes, from bests. A lift's max is its best classic single; a
- * C&J also proves the clean and the jerk at that weight.
+ * The known maxes, from bests. A base's max is the best classic single of the
+ * lift that defines it (the Snatch for SNATCH, never a hang or power snatch);
+ * a C&J also proves the clean and the jerk at that weight.
  */
 export const knownMaxes = (
   bests: Best[],
-  liftsById: Map<string, { base: LiftBase; style: string | null }>,
-  squatEstimates: Partial<Record<'FRONT_SQUAT' | 'BACK_SQUAT', number>> = {},
+  liftsById: Map<string, LiftInfo>,
+  strengthEstimates: Partial<Record<StrengthBase, number>> = {},
 ): Partial<Record<LiftBase, Max>> => {
   const out: Partial<Record<LiftBase, Max>> = {}
   const offer = (base: LiftBase, max: Max) => {
@@ -245,10 +262,8 @@ export const knownMaxes = (
     if (best.reps !== 1) continue
     const lift = liftsById.get(best.exerciseId)
     if (!lift) continue
-    // Only the lift itself sets its max: a clean pull at 140 is not a 140 clean
-    const isMainLift = lift.style != null || lift.base === 'CLEAN_AND_JERK'
-      || lift.base === 'FRONT_SQUAT' || lift.base === 'BACK_SQUAT'
-    if (!isMainLift) continue
+    // Only the defining lift sets the max: a clean pull at 140 is not a 140 clean
+    if (!lift.definesMax) continue
     const [start, receive] = best.variant ? best.variant.split('|') : [null, null]
     if (!isClassicVariant(lift.style, start || null, receive || null)) continue
 
@@ -260,10 +275,10 @@ export const knownMaxes = (
     }
   }
 
-  // Squats are trained in sets of 3–5 more than singles, so their rep-based
-  // estimate is a fair max where no single is known
-  for (const base of ['FRONT_SQUAT', 'BACK_SQUAT'] as const) {
-    const e1rm = squatEstimates[base]
+  // Squats and deadlifts are trained in sets of 3–5 more than singles, so
+  // their rep-based estimate is a fair max where no single is known
+  for (const base of STRENGTH_BASES) {
+    const e1rm = strengthEstimates[base]
     if (e1rm && !out[base]) out[base] = { weight: Math.floor(e1rm), source: 'logged' }
   }
   return out
