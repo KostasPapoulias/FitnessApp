@@ -19,15 +19,22 @@ function useLocaleHydrated() {
 }
 
 /**
- * The app's one navigation decision: signed out → the (auth) screens,
- * signed in → the (app) tabs. `Stack.Protected` makes the other group
- * unreachable, and when `isAuthenticated` flips (login, logout, a 401)
- * expo-router moves to the group that is now allowed. Screens never
- * navigate to login themselves.
+ * The app's one navigation decision, three gates:
+ *   signed out                        → (auth)        login, register
+ *   signed in, onboarding not done    → (onboarding)  the setup wizard
+ *   signed in, onboarded              → (app)         the tabs
+ * `Stack.Protected` makes the other groups unreachable, and when the state
+ * changes (login, finishing onboarding, logout, a 401) expo-router moves to
+ * the group that is now allowed. Screens never navigate between them.
  */
 export default function RootLayout() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isBootstrapping = useAuthStore((s) => s.isBootstrapping);
+  // `user` can be briefly null right after sign-in; only a loaded profile
+  // without onboardingCompletedAt counts as "not onboarded" (same as the web)
+  const needsOnboarding = useAuthStore(
+    (s) => s.isAuthenticated && s.user != null && !s.user.profile?.onboardingCompletedAt
+  );
   const localeHydrated = useLocaleHydrated();
 
   // Once per launch: read the saved token and confirm it with the server
@@ -51,7 +58,10 @@ export default function RootLayout() {
         <Stack.Protected guard={!isAuthenticated}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
-        <Stack.Protected guard={isAuthenticated}>
+        <Stack.Protected guard={needsOnboarding}>
+          <Stack.Screen name="(onboarding)" />
+        </Stack.Protected>
+        <Stack.Protected guard={isAuthenticated && !needsOnboarding}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>
       </Stack>
