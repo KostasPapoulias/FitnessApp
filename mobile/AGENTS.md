@@ -63,7 +63,8 @@ Docs: https://docs.expo.dev/eas/index.md
 - **Builds:** see `RELEASING.md`. In short:
   - There are two app variants (`app.config.js`, picked with `APP_VARIANT`). **SomaTrack Dev** (`…somatrack.dev`) is Debug and loads code from Metro. **SomaTrack** is the standalone Release build / APK.
   - Build them with `npm run ios:dev`, `npm run ios:release` and `npm run apk`. The iOS scripts run `prebuild --clean` and skip the build cache; don't swap in plain `expo run:ios`, which mixes up Debug and Release.
-  - JS-only changes reach the standalone apps through **EAS Update**: `npm run update -- "msg"` publishes to the `preview` channel. `runtimeVersion` is a fingerprint, so native changes need a rebuild. For published updates, `EXPO_PUBLIC_*` comes from the EAS `preview` environment, not `.env.local`.
+  - `npm run apk` sets `EAS_NO_VCS=1`, and the root `/.easignore` decides what gets uploaded. Otherwise EAS uploads the whole repo plus its git history (~50 MB, with the backend GIFs) instead of ~2 MB. When adding top-level folders, keep `.easignore` in sync.
+  - JS-only changes reach the standalone apps through **EAS Update**: `npm run update -- "msg"` publishes to the `preview` channel. `runtimeVersion` is a fingerprint, so native changes need a rebuild. `fingerprint.config.js` leaves npm scripts out of the fingerprint. For published updates, `EXPO_PUBLIC_*` comes from the EAS `preview` environment, not `.env.local`.
 - **Testing on device:**
   - iPhone with **no paid Apple account**: Expo Go, or a dev build signed with a free Apple ID. Free signing expires after 7 days and allows 3 apps.
   - Android: an APK.

@@ -49,7 +49,7 @@
     "lint": "expo lint",
     "ios:dev": "APP_VARIANT=development expo prebuild -p ios --clean && APP_VARIANT=development expo run:ios --device --no-build-cache",
     "ios:release": "expo prebuild -p ios --clean && expo run:ios --device --configuration Release --no-build-cache",
-    "apk": "npx eas-cli@latest build -p android --profile preview",
+    "apk": "EAS_NO_VCS=1 npx eas-cli@latest build -p android --profile preview",
     "update": "npx eas-cli@latest update --channel preview --environment preview --message"
   },
   "private": true
