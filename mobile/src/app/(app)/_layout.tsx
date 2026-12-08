@@ -10,7 +10,7 @@ export default function AppLayout() {
   const { t } = useT();
   return (
     <NativeTabs backgroundColor="#1A1A1A" tintColor="#00D4AA" iconColor="#888888">
-      <NativeTabs.Trigger name="index">
+      <NativeTabs.Trigger name="(home)">
         <NativeTabs.Trigger.Label>{t("nav.home")}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />
       </NativeTabs.Trigger>

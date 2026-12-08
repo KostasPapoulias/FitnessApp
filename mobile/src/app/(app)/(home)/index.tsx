@@ -1,8 +1,9 @@
+import { Link } from "expo-router";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { Screen } from "../../components/Screen";
-import { useHealth } from "../../hooks/useHealth";
-import { useT } from "../../i18n";
-import { useAuthStore } from "../../store/useAuthStore";
+import { Screen } from "../../../components/Screen";
+import { useHealth } from "../../../hooks/useHealth";
+import { useT } from "../../../i18n";
+import { useAuthStore } from "../../../store/useAuthStore";
 
 /** Home. For now: the greeting and the backend status from the first health-check screen. */
 export default function Home() {
@@ -11,7 +12,7 @@ export default function Home() {
   const { data, error, loading, refresh } = useHealth();
 
   return (
-    <Screen>
+    <Screen scroll>
       <Text className="text-dark-300">{t("home.hello")}</Text>
       <Text className="text-3xl font-bold text-white">{user?.profile?.name ?? user?.email}</Text>
 
@@ -24,6 +25,14 @@ export default function Home() {
           <Text className="font-semibold text-brand-teal">Retry</Text>
         </Pressable>
       </View>
+
+      {/* Link + asChild: the Pressable becomes the link (like the web's <Link className=...>) */}
+      <Link href="/history" asChild>
+        <Pressable className="mt-4 flex-row items-center gap-2 rounded-btn border border-dark-600 bg-dark-800 px-3 py-3 active:opacity-80">
+          <Text className="flex-1 text-sm font-semibold text-white">{t("home.history")}</Text>
+          <Text className="text-dark-400">›</Text>
+        </Pressable>
+      </Link>
     </Screen>
   );
 }

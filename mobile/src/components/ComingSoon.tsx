@@ -6,7 +6,7 @@ import { Screen } from './Screen'
 export function ComingSoon({ title }: { title: string }) {
   const { t } = useT()
   return (
-    <Screen>
+    <Screen scroll>
       <Text className="text-3xl font-bold text-white">{title}</Text>
       <View className="flex-1 items-center justify-center">
         <Text className="text-dark-300">{t('common.comingSoon')}</Text>

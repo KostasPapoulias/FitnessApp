@@ -21,7 +21,7 @@ export default function Profile() {
   };
 
   return (
-    <Screen>
+    <Screen scroll>
       <Text className="text-3xl font-bold text-white">{t("nav.profile")}</Text>
 
       <View className="mt-8 rounded-card border border-dark-600 bg-dark-800 p-4">

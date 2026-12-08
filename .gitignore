@@ -39,6 +39,8 @@ prisma/dev.db-journal
 docs/
 TODO.md
 CLAUDE.local.md
+/mobile/FOUNDATIONS.md
+/mobile/RELEASING.md
 
 # Capacitor (frontend/)
 /www
