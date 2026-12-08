@@ -22,6 +22,7 @@ import {
   CATEGORIES,
   EQUIPMENT,
   EXERCISES,
+  LIFTS,
   RENAMES,
 } from './exercise-catalogue';
 
@@ -49,6 +50,12 @@ const validateCatalogue = (): void => {
   const problems: string[] = [];
   const muscleNames = new Set(MUSCLE_HALF_LIVES.map(([name]) => name));
   const seen = new Set<string>();
+
+  // A lift linked by name must exist, or its metadata would silently vanish
+  const catalogueNames = new Set(EXERCISES.map(e => e.name));
+  for (const name of Object.keys(LIFTS)) {
+    if (!catalogueNames.has(name)) problems.push(`LIFTS: "${name}" is not in the catalogue`);
+  }
 
   for (const ex of EXERCISES) {
     if (seen.has(ex.name)) problems.push(`duplicate exercise: ${ex.name}`);
@@ -165,6 +172,7 @@ const seedExercises = async (modalities: Map<string, string>) => {
       id: true, name: true, modalityId: true, description: true,
       damageFactor: true, referenceSpeedKmh: true, loadFactor: true,
       cardioTracking: true, referenceCadenceRpm: true, repUnit: true,
+      liftBase: true, liftStyle: true,
     },
   });
   const byName = new Map(existing.map(e => [e.name, e]));
@@ -179,6 +187,8 @@ const seedExercises = async (modalities: Map<string, string>) => {
     cardioTracking: cardioTrackingFor(ex.name),
     referenceCadenceRpm: referenceCadenceFor(ex.name),
     repUnit: repUnitFor(ex.name),
+    liftBase: LIFTS[ex.name]?.base ?? null,
+    liftStyle: LIFTS[ex.name]?.style ?? null,
   }));
 
   const missing = desired.filter(d => !byName.has(d.name));
@@ -195,7 +205,9 @@ const seedExercises = async (modalities: Map<string, string>) => {
       || row.loadFactor !== d.loadFactor
       || row.cardioTracking !== d.cardioTracking
       || row.referenceCadenceRpm !== d.referenceCadenceRpm
-      || row.repUnit !== d.repUnit;
+      || row.repUnit !== d.repUnit
+      || row.liftBase !== d.liftBase
+      || row.liftStyle !== d.liftStyle;
   });
 
   await runBatched(changed.map(d => prisma.exercise.update({
@@ -209,6 +221,8 @@ const seedExercises = async (modalities: Map<string, string>) => {
       cardioTracking: d.cardioTracking,
       referenceCadenceRpm: d.referenceCadenceRpm,
       repUnit: d.repUnit,
+      liftBase: d.liftBase,
+      liftStyle: d.liftStyle,
     },
   })));
 

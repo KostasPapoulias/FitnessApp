@@ -9,6 +9,7 @@ import { User } from '../types'
 import { useLocaleStore } from './useLocaleStore'
 import { useFatigueStore } from './useFatigueStore'
 import { resetWorkoutOnLogout } from './useWorkoutStore'
+import { useWeightliftingStore } from './useWeightliftingStore'
 
 /**
  * Who is signed in. Ported from frontend/src/store/useAuthStore.ts.
@@ -110,6 +111,7 @@ export const useAuthStore = create<AuthStore>()(
         // This account's data, so the next one never sees it: fatigue, and the
         // persisted in-progress workout with its queued sets
         useFatigueStore.getState().reset()
+        useWeightliftingStore.getState().reset()
         await resetWorkoutOnLogout()
         set({ user: null, isAuthenticated: false, isBootstrapping: false })
       },

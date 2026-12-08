@@ -7,13 +7,17 @@
  * web's useWorkoutStore.
  */
 import type { Exercise } from '../types'
+import type { LiftChoice } from './weightlifting'
 
 /** One planned set. `reps`/`weight` are what the athlete intends to lift. */
 export interface PlannedSet {
   reps: number
   weight: number
+  /** 1–10; 0 means "not rated" (weightlifting sets don't use RPE) */
   rpe: number
   restSeconds: number
+  /** Weightlifting: reps made out of `reps`. Absent means all made. */
+  made?: number
 }
 
 /** The smallest piece of an exercise the helpers need (keeps them easy to test). */
@@ -188,6 +192,8 @@ export interface SetPayload {
   reps?: number
   weight?: number
   addedWeight?: number
+  /** Weightlifting detail (made reps and the variant), on a STRENGTH set */
+  lift?: { madeReps: number; start: string | null; receive: string | null }
 }
 
 /**
@@ -200,7 +206,26 @@ export function buildSetPayload(
   workoutExerciseId: string,
   setIndex: number,
   set: PlannedSet,
+  lift?: LiftChoice | null,
 ): SetPayload {
+  // A weightlifting lift is a strength set plus its detail, whatever its modality
+  if (lift) {
+    return {
+      workoutExerciseId,
+      setNumber: setIndex + 1,
+      setType: 'STRENGTH',
+      restSeconds: set.restSeconds,
+      // RPE isn't asked for in weightlifting; 0 means unrated and isn't sent
+      ...(set.rpe >= 1 ? { rpe: set.rpe } : {}),
+      reps: set.reps,
+      weight: Math.max(0, set.weight),
+      lift: {
+        madeReps: clamp(set.made ?? set.reps, 0, set.reps),
+        start: lift.start,
+        receive: lift.receive,
+      },
+    }
+  }
   const setType = MODALITY_SET_TYPE[modality] ?? 'STRENGTH'
   const base = {
     workoutExerciseId,

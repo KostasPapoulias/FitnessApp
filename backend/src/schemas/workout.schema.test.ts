@@ -26,6 +26,15 @@ const strengthSet = {
 }
 
 describe('logSetSchema', () => {
+  test('weightlifting detail on a strength set', () => {
+    accepts(logSetSchema, { ...strengthSet, lift: { madeReps: 2, start: 'hang_knee', receive: 'power' } })
+    accepts(logSetSchema, { ...strengthSet, lift: { madeReps: 0 } })
+    rejects(logSetSchema, { ...strengthSet, lift: { madeReps: -1 } })
+    rejects(logSetSchema, { ...strengthSet, lift: { madeReps: 1, start: 'roof' } })
+    rejects(logSetSchema, { ...strengthSet, lift: { madeReps: 1, receive: 'flying' } })
+    rejects(logSetSchema, { ...strengthSet, lift: {} })
+  })
+
   test('accepts an ordinary strength set', () => {
     accepts(logSetSchema, strengthSet)
   })

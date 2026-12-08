@@ -27,7 +27,31 @@ export interface Ex {
   media?: string
 }
 
-export const MODALITIES = ['Strength', 'Calisthenics', 'Cardio', 'WOD', 'Mobility']
+export const MODALITIES = ['Strength', 'Calisthenics', 'Cardio', 'WOD', 'Mobility', 'Weightlifting']
+
+/** The competition maxes a weightlifting percentage can refer to. */
+export type LiftBase = 'SNATCH' | 'CLEAN' | 'JERK' | 'CLEAN_AND_JERK' | 'FRONT_SQUAT' | 'BACK_SQUAT'
+
+/**
+ * Weightlifting metadata, by exercise name. `base` is the max a percentage
+ * refers to ("pull at 100%" means 100% of the clean). `style` names the start /
+ * receive options the lift takes; lifts without one have no options.
+ *
+ * Squats and the overhead squat are the existing barbell rows, linked here
+ * rather than duplicated, so their history stays in one place. The WOD
+ * "Clean and Jerk" and "Snatch Pull" rows are left alone: metcons use them.
+ */
+export const LIFTS: Record<string, { base: LiftBase; style?: 'snatch' | 'clean' | 'jerk' }> = {
+  'Snatch': { base: 'SNATCH', style: 'snatch' },
+  'Clean': { base: 'CLEAN', style: 'clean' },
+  'Jerk': { base: 'JERK', style: 'jerk' },
+  'Clean & Jerk': { base: 'CLEAN_AND_JERK' },
+  'Clean Pull': { base: 'CLEAN' },
+  'Snatch Balance': { base: 'SNATCH' },
+  'Barbell Overhead Squat': { base: 'SNATCH' },
+  'Barbell Front Squat': { base: 'FRONT_SQUAT' },
+  'Barbell Full Squat': { base: 'BACK_SQUAT' },
+}
 
 export const CATEGORIES = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core']
 
@@ -165,7 +189,8 @@ export const RENAMES: [from: string, to: string][] = [
   ['Smith Machine Calf Raise', 'Smith Reverse Calf Raises'],
   ['Smith Machine Shoulder Press', 'Smith Shoulder Press'],
   ['Smith Machine Squat', 'Smith Squat'],
-  ['Snatch', 'Snatch Pull'],
+  // ['Snatch', 'Snatch Pull'] was retired in Dec 2026: 'Snatch' is now the
+  // weightlifting lift, and every database had already applied the rename.
   ['Sprints', 'Wind Sprints'],
   ['Stair Climber', 'Walking On Stepmill'],
   ['Standing Calf Raise', 'Lever Standing Calf Raise'],
@@ -184,6 +209,46 @@ export const RENAMES: [from: string, to: string][] = [
 ]
 
 export const EXERCISES: Ex[] = [
+  // ── Weightlifting ──────────────────────────────────────────────────────
+  // The variants (hang, blocks, power, split…) are options on the set, not
+  // separate rows; see LIFTS.
+  {
+    name: 'Snatch', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Wide grip, floor to overhead in one movement. Push the floor away and keep the bar close past the knees, finish the extension, then pull yourself under and receive it in a solid overhead squat. Power, hang and block versions are options on the set.',
+    muscles: [['Quadriceps', 0.8], ['Glutes', 0.8], ['Traps', 0.7], ['Shoulders', 0.7], ['Hamstrings', 0.6], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Clean', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'Floor to the front rack in one movement. Patient off the floor, the bar brushes the thighs, a full extension, then elbows fast around into the rack as you meet it in a front squat. Power, hang and block versions are options on the set.',
+    muscles: [['Quadriceps', 0.9], ['Glutes', 0.8], ['Hamstrings', 0.7], ['Traps', 0.7], ['Lower Back', 0.5], ['Back', 0.4]],
+  },
+  {
+    name: 'Jerk', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From the front rack: a short, vertical dip, an aggressive drive with the legs, then punch yourself under the bar and lock it out. Split, power, push and squat receives are options on the set.',
+    muscles: [['Shoulders', 0.8], ['Triceps', 0.7], ['Quadriceps', 0.6], ['Glutes', 0.4], ['Abs', 0.3]],
+  },
+  {
+    name: 'Clean & Jerk', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'The full competition lift: clean to the rack, stand, reset the breath and grip, then jerk it overhead. Usually the jerk decides the attempt, so save something for it.',
+    muscles: [['Quadriceps', 0.8], ['Glutes', 0.7], ['Shoulders', 0.7], ['Traps', 0.6], ['Hamstrings', 0.6], ['Triceps', 0.5], ['Lower Back', 0.5]],
+  },
+  {
+    name: 'Clean Pull', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'The clean without the catch: the same positions off the floor and past the knees, finished with a full extension and shrug. Usually loaded at 90–110% of the clean to build strength in the pull.',
+    muscles: [['Hamstrings', 0.8], ['Glutes', 0.8], ['Traps', 0.8], ['Lower Back', 0.6], ['Quadriceps', 0.6], ['Forearms', 0.4]],
+  },
+  {
+    name: 'Snatch Balance', modality: 'Weightlifting',
+    equipment: ['Barbell'],
+    description: 'From behind the neck in a snatch grip: a small dip, a short drive, then push yourself down under the bar into the bottom of an overhead squat. Builds speed and confidence in the receive.',
+    muscles: [['Shoulders', 0.8], ['Quadriceps', 0.8], ['Triceps', 0.5], ['Glutes', 0.5], ['Abs', 0.4]],
+  },
+
 
   // ══════════════ STRENGTH ══════════════
   {

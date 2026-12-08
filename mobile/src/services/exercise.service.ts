@@ -21,4 +21,10 @@ export const exerciseService = {
     const res = await api.get('/exercises', { params })
     return res.data.data
   },
+
+  /** Every weightlifting lift (squats included), whatever its modality. */
+  getLifts: async (): Promise<Exercise[]> => {
+    const res = await api.get('/exercises', { params: { lifts: true } })
+    return res.data.data
+  },
 }

@@ -6,6 +6,7 @@ import Svg, { Circle } from 'react-native-svg'
 import { useNow } from '../../hooks/useNow'
 import { useT } from '../../i18n'
 import { hapticCountdownTick } from '../../lib/restAlert'
+import { nextLiftLoad, percentOf } from '../../lib/weightlifting'
 import { BOUNDS, clamp, nextLoad, nextPosition, rpeColor } from '../../lib/workout'
 import { useSessionPrefsStore } from '../../store/useSessionPrefsStore'
 import { useWorkoutStore } from '../../store/useWorkoutStore'
@@ -175,6 +176,10 @@ function NextSetCard() {
   if (!next || !nextSet) return null
   const label = t('rest.nextLabel', { n: next.setIdx + 1, name: selected[next.exIdx].exercise.name })
   const update = (patch: Parameters<typeof updateSet>[2]) => updateSet(next.exIdx, next.setIdx, patch)
+  // A weightlifting lift: steps on its own grid, % instead of RPE
+  const lift = selected[next.exIdx].lift
+  const max = lift?.max?.weight ?? null
+  const pct = lift ? percentOf(nextSet.weight, max) : null
 
   return (
     <View className="mt-4 rounded-card border border-dark-600 bg-dark-800 p-4">
@@ -207,21 +212,30 @@ function NextSetCard() {
             className="mb-1.5 w-full text-[17px]"
           />
           <View className="flex-row gap-1.5">
-            <StepButton label="−" onPress={() => update({ weight: Math.max(0, nextLoad(nextSet.weight, -1)) })} />
-            <StepButton label="+" onPress={() => update({ weight: nextLoad(nextSet.weight, 1) })} />
+            <StepButton
+              label="−"
+              onPress={() => update({ weight: lift ? nextLiftLoad(nextSet.weight, -1, max) : Math.max(0, nextLoad(nextSet.weight, -1)) })}
+            />
+            <StepButton
+              label="+"
+              onPress={() => update({ weight: lift ? nextLiftLoad(nextSet.weight, 1, max) : nextLoad(nextSet.weight, 1) })}
+            />
           </View>
+          {pct != null && <Text className="mt-1.5 text-[11px] text-dark-300">{pct}%</Text>}
         </View>
-        <View className="flex-1 items-center rounded-btn border border-dark-600 bg-dark-700 px-1 py-2.5">
-          <Text className="mb-1 text-[10px] tracking-wide text-dark-400">{t('sets.colRpe')}</Text>
-          <NumberInput
-            kind="rpe"
-            value={nextSet.rpe}
-            onChange={(rpe) => update({ rpe })}
-            accessibilityLabel={t('rest.nextSetRpe')}
-            className="w-full py-1.5 text-xl"
-            style={{ color: rpeColor(nextSet.rpe) }}
-          />
-        </View>
+        {!lift && (
+          <View className="flex-1 items-center rounded-btn border border-dark-600 bg-dark-700 px-1 py-2.5">
+            <Text className="mb-1 text-[10px] tracking-wide text-dark-400">{t('sets.colRpe')}</Text>
+            <NumberInput
+              kind="rpe"
+              value={nextSet.rpe}
+              onChange={(rpe) => update({ rpe })}
+              accessibilityLabel={t('rest.nextSetRpe')}
+              className="w-full py-1.5 text-xl"
+              style={{ color: rpeColor(nextSet.rpe) }}
+            />
+          </View>
+        )}
       </View>
     </View>
   )

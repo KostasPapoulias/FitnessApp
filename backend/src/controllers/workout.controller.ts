@@ -17,6 +17,8 @@ import {
   recomputeStrengthEstimates, recomputeUserFatigue, rescoreSession,
 } from '../services/fatigue-recompute.service'
 import { log } from '../lib/logger'
+import { checkLiftOptions, PrResult } from '../services/weightlifting.service'
+import { prsForSet } from '../services/weightlifting-records.service'
 import { parseBody } from '../lib/validate'
 import {
   addExerciseSchema, finishSessionSchema, logSetSchema, startSessionSchema,
@@ -161,6 +163,7 @@ export const logSet = async (req: AuthRequest, res: Response) => {
     const rounds = 'rounds' in body ? body.rounds : undefined
     const duration = 'duration' in body ? body.duration : undefined
     const run = 'run' in body ? body.run : undefined
+    const lift = 'lift' in body ? body.lift : undefined
 
     // The exercise must belong to this session, and the session to this user
     const workoutExercise = await prisma.workoutExercise.findFirst({
@@ -168,11 +171,29 @@ export const logSet = async (req: AuthRequest, res: Response) => {
         id: workoutExerciseId,
         sessionId,
         session: { userId: req.userId! }
-      }
+      },
+      include: { exercise: { select: { liftBase: true, liftStyle: true } } },
     })
     if (!workoutExercise) {
       res.status(404).json({ success: false, error: 'Exercise not found in this session' })
       return
+    }
+
+    // Weightlifting detail: only on lifts, with options the lift takes
+    if (lift) {
+      if (!workoutExercise.exercise.liftBase) {
+        res.status(400).json({ success: false, error: 'This exercise is not a weightlifting lift.' })
+        return
+      }
+      const optionError = checkLiftOptions(workoutExercise.exercise.liftStyle, lift.start, lift.receive)
+      if (optionError) {
+        res.status(400).json({ success: false, error: optionError })
+        return
+      }
+      if (lift.madeReps > (reps ?? 0)) {
+        res.status(400).json({ success: false, error: 'Made reps cannot be more than the reps.' })
+        return
+      }
     }
 
     // Upsert on (workoutExerciseId, setNumber): re-logging corrects the set in place
@@ -197,7 +218,8 @@ export const logSet = async (req: AuthRequest, res: Response) => {
           tx.setCalisthenics.deleteMany({ where: { setId: set.id } }),
           tx.setCardio.deleteMany({ where: { setId: set.id } }),
           tx.setWOD.deleteMany({ where: { setId: set.id } }),
-          tx.setMobility.deleteMany({ where: { setId: set.id } })
+          tx.setMobility.deleteMany({ where: { setId: set.id } }),
+          tx.setLift.deleteMany({ where: { setId: set.id } }),
         ])
       }
 
@@ -206,6 +228,16 @@ export const logSet = async (req: AuthRequest, res: Response) => {
           await tx.setStrength.create({
             data: { setId: set.id, reps: reps ?? 0, weight: weight ?? 0 }
           })
+          if (lift) {
+            await tx.setLift.create({
+              data: {
+                setId: set.id,
+                madeReps: lift.madeReps,
+                start: lift.start ?? null,
+                receive: lift.receive ?? null,
+              },
+            })
+          }
           break
         case 'CALISTHENICS':
           await tx.setCalisthenics.create({
@@ -260,8 +292,26 @@ export const logSet = async (req: AuthRequest, res: Response) => {
       }
     }
 
+    // A new best? Best-effort: a failed check must never fail a saved set
+    let prs: PrResult[] = []
+    if (lift) {
+      try {
+        prs = await prsForSet(req.userId!, {
+          setId: workoutSet.id,
+          exerciseId: workoutExercise.exerciseId,
+          start: lift.start ?? null,
+          receive: lift.receive ?? null,
+          reps: reps ?? 0,
+          madeReps: lift.madeReps,
+          weight: weight ?? 0,
+        })
+      } catch (error) {
+        log.error('logSet: PR check failed', error)
+      }
+    }
+
     // 200 when an existing set was corrected, 201 when new
-    res.status(replaced ? 200 : 201).json({ success: true, data: workoutSet, replaced })
+    res.status(replaced ? 200 : 201).json({ success: true, data: workoutSet, replaced, prs })
 
   } catch (error) {
     log.error('logSet failed', error)
@@ -680,7 +730,7 @@ export const updateSet = async (req: AuthRequest, res: Response) => {
       // Ownership through the set's session
       where: { id: setId, workoutExercise: { session: { userId: req.userId! } } },
       include: {
-        strength: true, calisthenics: true, cardio: true, wod: true, mobility: true,
+        strength: true, calisthenics: true, cardio: true, wod: true, mobility: true, lift: true,
         workoutExercise: { select: { sessionId: true } },
       },
     })
@@ -715,6 +765,13 @@ export const updateSet = async (req: AuthRequest, res: Response) => {
           ...(weight != null ? { weight } : {}),
         },
       }))
+      // Fewer reps than were made is impossible: made follows reps down
+      if (set.lift && reps != null && set.lift.madeReps > Math.round(reps)) {
+        writes.push(prisma.setLift.update({
+          where: { setId },
+          data: { madeReps: Math.round(reps) },
+        }))
+      }
     } else if (set.calisthenics) {
       writes.push(prisma.setCalisthenics.update({
         where: { setId },

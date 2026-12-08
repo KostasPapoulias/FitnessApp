@@ -12,12 +12,12 @@ import {
 import { AuthRequest } from '../server';
 import { log } from '../lib/logger';
 
-// GET /api/exercises?category=Legs&modality=Strength&search=squat
+// GET /api/exercises?category=Legs&modality=Strength&search=squat (&lifts=true: weightlifting lifts)
 // The catalogue plus the user's custom exercises, filtered, ranked by
 // equipment/injury constraints and annotated with fatigue and favourites.
 export const getExercises = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { category, modality, search } = req.query
+    const { category, modality, search, lifts } = req.query
 
     // Independent reads, batched; the shared catalogue comes from memory
     const [shared, custom, fatigueCurrent, constraints, favorites] = await Promise.all([
@@ -42,6 +42,7 @@ export const getExercises = async (req: AuthRequest, res: Response): Promise<voi
       category: category ? String(category) : undefined,
       modality: modality ? String(modality) : undefined,
       search: search ? String(search) : undefined,
+      lifts: lifts === 'true',
     }).sort(byCatalogueName)
 
     // Effective fatigue per muscle, to flag exercises hitting a spent muscle
@@ -68,6 +69,8 @@ export const getExercises = async (req: AuthRequest, res: Response): Promise<voi
         cardioTracking: exercise.cardioTracking,
         referenceCadenceRpm: exercise.referenceCadenceRpm,
         repUnit: exercise.repUnit,
+        liftBase: exercise.liftBase,
+        liftStyle: exercise.liftStyle,
         muscles: exercise.muscleLinks.map(ml => ({
           id: ml.muscleId,
           name: ml.muscle.name,

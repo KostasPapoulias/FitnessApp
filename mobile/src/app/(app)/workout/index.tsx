@@ -10,21 +10,29 @@ import { useSessionPrefsStore } from '../../../store/useSessionPrefsStore'
 import { useWorkoutStore } from '../../../store/useWorkoutStore'
 import { useThemeColors } from '../../../theme/useThemeColors'
 
-/** `api` is the server's modality name (never translated); the rest are dictionary keys. */
-const MODALITIES: { api: string; label: MessageKey; desc: MessageKey; ready: boolean }[] = [
-  { api: 'Strength', label: 'modality.strength', desc: 'modality.strengthDesc', ready: true },
-  { api: 'Calisthenics', label: 'modality.calisthenics', desc: 'modality.calisthenicsDesc', ready: false },
-  { api: 'Cardio', label: 'modality.cardio', desc: 'modality.cardioDesc', ready: false },
-  { api: 'Mobility', label: 'modality.mobility', desc: 'modality.mobilityDesc', ready: false },
-  { api: 'WOD', label: 'modality.wod', desc: 'modality.wodDesc', ready: false },
+/**
+ * `api` is the server's modality name (never translated); the rest are
+ * dictionary keys. `next` is where the button goes; types without one aren't
+ * ported yet.
+ */
+const MODALITIES: { api: string; label: MessageKey; desc: MessageKey; cta?: MessageKey; next?: '/workout/browse' | '/workout/lifts' }[] = [
+  { api: 'Strength', label: 'modality.strength', desc: 'modality.strengthDesc', cta: 'modality.strengthCta', next: '/workout/browse' },
+  {
+    api: 'Weightlifting', label: 'modality.weightlifting', desc: 'modality.weightliftingDesc',
+    cta: 'modality.weightliftingCta', next: '/workout/lifts',
+  },
+  { api: 'Calisthenics', label: 'modality.calisthenics', desc: 'modality.calisthenicsDesc' },
+  { api: 'Cardio', label: 'modality.cardio', desc: 'modality.cardioDesc' },
+  { api: 'Mobility', label: 'modality.mobility', desc: 'modality.mobilityDesc' },
+  { api: 'WOD', label: 'modality.wod', desc: 'modality.wodDesc' },
 ]
 
 /**
  * Start: what kind of training, the workout preferences, and (first) any
  * workout that was started and never finished.
  *
- * Only strength is wired up on mobile so far; the other types are listed so
- * the screen already has its final shape, marked "Soon".
+ * Strength and weightlifting are wired up on mobile so far; the other types
+ * are listed so the screen already has its final shape, marked "Soon".
  */
 export default function StartWorkout() {
   const { t, intl } = useT()
@@ -32,13 +40,16 @@ export default function StartWorkout() {
   const haptic = useSessionPrefsStore((s) => s.haptic)
   const setHaptic = useSessionPrefsStore((s) => s.setHaptic)
   const liveSessionId = useWorkoutStore((s) => s.sessionId)
+  const [selected, setSelected] = useState('Strength')
+  const chosen = MODALITIES.find((m) => m.api === selected) ?? MODALITIES[0]
 
   const today = new Date().toLocaleDateString(intl, { weekday: 'long', month: 'long', day: 'numeric' })
 
   const browse = () => {
+    if (!chosen.next) return
     // A fresh pick every time (like the web): leftovers from an abandoned plan are dropped
     useWorkoutStore.getState().reset()
-    router.push('/workout/browse')
+    router.push(chosen.next)
   }
 
   return (
@@ -51,9 +62,15 @@ export default function StartWorkout() {
       <Eyebrow>{t('start.chooseTraining')}</Eyebrow>
       <View className="mb-3 gap-2.5">
         {MODALITIES.map((m) => (
-          <View
+          <Pressable
             key={m.api}
-            className={`flex-row items-center gap-3 rounded-card border bg-dark-800 px-3.5 py-3 ${m.ready ? 'border-brand-teal' : 'border-dark-600 opacity-50'}`}
+            onPress={() => setSelected(m.api)}
+            disabled={!m.next}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: m.api === selected, disabled: !m.next }}
+            className={`flex-row items-center gap-3 rounded-card border bg-dark-800 px-3.5 py-3 active:opacity-80 ${
+              m.api === selected ? 'border-brand-teal' : m.next ? 'border-dark-600' : 'border-dark-600 opacity-50'
+            }`}
           >
             <View className="h-[42px] w-[42px] items-center justify-center rounded-[11px] bg-brand-teal/10">
               <ModalityIcon modality={m.api} className="h-[22px] w-[22px] text-brand-teal" />
@@ -62,16 +79,18 @@ export default function StartWorkout() {
               <Text className="text-[15px] font-bold text-dark-100">{t(m.label)}</Text>
               <Text className="mt-px text-xs text-dark-300">{t(m.desc)}</Text>
             </View>
-            {m.ready ? (
+            {!m.next ? (
+              <Text className="rounded-badge bg-dark-700 px-2 py-1 text-[10px] font-bold text-dark-300">
+                {t('start.soon')}
+              </Text>
+            ) : m.api === selected ? (
               <View className="h-6 w-6 items-center justify-center rounded-full bg-brand-teal">
                 <Text className="text-xs font-extrabold text-black">✓</Text>
               </View>
             ) : (
-              <Text className="rounded-badge bg-dark-700 px-2 py-1 text-[10px] font-bold text-dark-300">
-                {t('start.soon')}
-              </Text>
+              <View className="h-6 w-6 rounded-full border-[1.5px] border-dark-500" />
             )}
-          </View>
+          </Pressable>
         ))}
       </View>
       <Text className="mb-6 text-xs leading-relaxed text-dark-400">{t('start.strengthOnly')}</Text>
@@ -92,7 +111,7 @@ export default function StartWorkout() {
       </View>
 
       {/* While a workout is live the strip above is the way back to it */}
-      {!liveSessionId && <Button label={t('modality.strengthCta')} onPress={browse} />}
+      {!liveSessionId && chosen.cta && <Button label={t(chosen.cta)} onPress={browse} />}
     </Screen>
   )
 }

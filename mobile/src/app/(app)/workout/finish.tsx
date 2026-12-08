@@ -34,6 +34,8 @@ export default function Finish() {
   // useState's initializer runs once, on the first render: the snapshot is
   // taken while the store still holds the workout
   const [snapshot] = useState(takeSnapshot)
+  // Also captured before finishing clears them
+  const [prs] = useState(() => useWorkoutStore.getState().sessionPrs)
   const [result, setResult] = useState<FinishResult | null>(null)
   const [saving, setSaving] = useState(snapshot != null)
   const [failed, setFailed] = useState(false)
@@ -126,6 +128,31 @@ export default function Finish() {
           </View>
         ))}
       </View>
+
+      {/* PRs first: they're the headline of the day */}
+      {prs.length > 0 && (
+        <>
+          <Text className="mb-2 mt-5 text-[11px] font-bold tracking-[1.4px] text-brand-yellow">{t('wl.newRecords')}</Text>
+          <View className="gap-2">
+            {prs.map((p) => (
+              <View
+                key={`${p.exerciseId}#${p.start}#${p.receive}#${p.reps}`}
+                className="flex-row items-center gap-3 rounded-card border border-brand-yellow/40 bg-brand-yellow/10 px-4 py-3"
+              >
+                <TrophyIcon className="h-5 w-5 text-brand-yellow" />
+                <View className="flex-1">
+                  <Text className="text-sm font-bold text-dark-100">
+                    {t('wl.prLine', { lift: p.exerciseName, reps: p.reps, kg: p.weight })}
+                  </Text>
+                  <Text className="text-xs text-dark-300">
+                    {p.previous != null ? t('wl.prBeat', { kg: p.previous }) : t('wl.firstRecord')}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
 
       {muscles.length > 0 && (
         <>

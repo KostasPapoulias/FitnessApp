@@ -109,6 +109,12 @@ export interface Exercise {
   modality: string
   /** List thumbnail; null where there is no artwork (and for custom exercises). */
   thumbnailUrl?: string | null
+  /**
+   * Weightlifting: which max this lift's percentages refer to, and which
+   * start / receive options it takes. Null for everything else.
+   */
+  liftBase?: import('../lib/weightlifting').LiftBase | null
+  liftStyle?: import('../lib/weightlifting').LiftStyle | null
   /** Typical speed (km/h), for distance → work. Not an indicator of pace support — see cardioTracking. */
   referenceSpeedKmh?: number | null
   /**

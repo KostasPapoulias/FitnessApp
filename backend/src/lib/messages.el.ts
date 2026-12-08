@@ -8,6 +8,13 @@ export const EL_MESSAGES: Record<string, string> = {
   'Internal server error': 'Σφάλμα διακομιστή. Δοκίμασε ξανά.',
   'User not found': 'Ο χρήστης δεν βρέθηκε.',
 
+  // Weightlifting
+  'This exercise is not a weightlifting lift.': 'Αυτή η άσκηση δεν είναι άρση βαρών.',
+  'This lift has no start or receive options.': 'Αυτή η άρση δεν έχει επιλογές εκκίνησης ή υποδοχής.',
+  'That start position does not apply to this lift.': 'Αυτή η θέση εκκίνησης δεν ισχύει για αυτή την άρση.',
+  'That receive does not apply to this lift.': 'Αυτός ο τρόπος υποδοχής δεν ισχύει για αυτή την άρση.',
+  'Made reps cannot be more than the reps.': 'Οι επιτυχημένες επαναλήψεις δεν μπορεί να είναι περισσότερες από τις επαναλήψεις.',
+
   // Registration and sign-in
   'Enter a valid email address.': 'Βάλε ένα έγκυρο email.',
   'That email is already registered. Sign in instead.':

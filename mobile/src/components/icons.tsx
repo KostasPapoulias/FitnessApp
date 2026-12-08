@@ -320,6 +320,15 @@ export const ModalityIcon = (
           <Path d="M13 2L5 13h6l-1 9 9-12h-6l1-8z" />
         </Icon>
       )
+    case 'Weightlifting':
+      // A lifter holding the bar overhead
+      return (
+        <Icon className={className}>
+          <Path d="M3 4h18M5 2.5v3M19 2.5v3" />
+          <Circle cx="12" cy="9" r="1.6" />
+          <Path d="M8 4l3 4M16 4l-3 4M12 10.6v4.4M12 15l-4 6M12 15l4 6" />
+        </Icon>
+      )
     default:
       return <DumbbellIcon className={className} />
   }

@@ -59,7 +59,7 @@ export const buildDataExport = async (userId: string) => {
               orderBy: { setNumber: 'asc' },
               include: {
                 strength: true, calisthenics: true, cardio: true,
-                wod: true, mobility: true, runTrack: true,
+                wod: true, mobility: true, runTrack: true, lift: true,
               },
             },
           },
@@ -209,6 +209,9 @@ export const buildDataExport = async (userId: string) => {
             rpe: set.rpe,
             restSeconds: set.restSeconds,
             strength: set.strength && { reps: set.strength.reps, weightKg: set.strength.weight },
+            lift: set.lift && {
+              madeReps: set.lift.madeReps, start: set.lift.start, receive: set.lift.receive,
+            },
             calisthenics: set.calisthenics && {
               reps: set.calisthenics.reps,
               addedWeightKg: set.calisthenics.addedWeight,

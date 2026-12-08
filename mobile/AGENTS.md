@@ -50,6 +50,7 @@ Docs: https://docs.expo.dev/eas/index.md
   - `store/`: zustand stores, persisted with AsyncStorage.
   - `i18n/` and `types/`: copied from `frontend/` unchanged, apart from a Hermes `Intl.PluralRules` fallback in i18n.
   - `lib/`: helpers. `config.ts` reads `EXPO_PUBLIC_API_URL`.
+  - `app/(app)/workout/`: the Workout tab stack (strength: browse → exercises → plan → active → finish; weightlifting: lifts → plan → active → finish, plus `wl-setup` and `lift-history`). All state is in `store/useWorkoutStore.ts`; weightlifting maths is in `lib/weightlifting.ts`. Design notes: `backend/WEIGHTLIFTING.md`.
   - `components/muscle/`: the body map, drawn with `react-native-svg`. `bodyPaths.ts` is generated from `assets/body/*.svg` by `node scripts/build-body-paths.mjs`; don't edit it by hand.
 - **Auth:**
   - The JWT lives in SecureStore via `lib/tokenStorage.ts`, which also keeps an in-memory copy so axios can read it synchronously.

@@ -25,6 +25,7 @@ Env: copy `.env.example` to `.env`. Only `DATABASE_URL` and `JWT_SECRET` (32+ ch
 ## Domain map (services/)
 
 - **Workout logging:** `workout-*`, `session-scoring`, `starting-load`, `training-load`, `training-constraints`. Set types are separate tables: `SetStrength`, `SetCalisthenics`, `SetCardio` (+ `RunTrack`), `SetWOD`, `SetMobility`.
+- **Weightlifting:** `weightlifting` (pure rules: options, bests, PRs, max estimates) and `weightlifting-records` (database side). A lift set is a STRENGTH set plus a `SetLift` row (made reps, start, receive). Design, coaching sources and the AI-coach brief are in `WEIGHTLIFTING.md`.
 - **Fatigue / readiness:** `fatigue*`, `readiness`, `sleep-readiness`. Tuning constants live in `prisma/fatigue-tuning.ts`.
 - **Templates and scheduling:** `template`.
 - **AI coach:** `ai`, `ai-tools` (tool calling), `ai-budget`. The provider is any OpenAI-compatible API, chosen by `AI_PROVIDER` in `lib/aiProvider.ts`. Re-run `scripts/compare-ai-models.ts` before changing the default model.

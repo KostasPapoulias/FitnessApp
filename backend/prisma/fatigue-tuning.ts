@@ -29,11 +29,19 @@ export const MODALITY_DAMAGE: Record<string, number> = {
   Cardio: 1.0,
   WOD: 1.0,
   Mobility: 0,      // restorative, not fatiguing
+  Weightlifting: 1.0,
 }
 
 // Overrides only for: loaded stretch and heavy eccentrics (higher); guided or
 // supported work (lower); isometrics and carries (much lower).
 export const DAMAGE_OVERRIDES: Record<string, number> = {
+  // ── Weightlifting: concentric and dropped from the top, little eccentric ─
+  'Snatch': 0.9,
+  'Clean': 1.0,
+  'Jerk': 0.8,
+  'Clean & Jerk': 1.0,
+  'Clean Pull': 1.0,
+  'Snatch Balance': 0.9,
   // ── Strength: hinges and heavy eccentrics ──────────────────────────────
   'Barbell Good Morning': 1.4,
   'Barbell Romanian Deadlift': 1.4,

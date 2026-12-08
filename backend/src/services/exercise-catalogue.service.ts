@@ -24,6 +24,9 @@ const CATALOGUE_SELECT = {
   cardioTracking: true,
   referenceCadenceRpm: true,
   repUnit: true,
+  // Weightlifting: the max a percentage refers to, and the options it takes
+  liftBase: true,
+  liftStyle: true,
   muscleLinks: {
     select: { muscleId: true, impactFactor: true, muscle: { select: { name: true } } },
   },
@@ -108,13 +111,16 @@ export const byCatalogueName = (
 /** Filters the cached rows by category, modality and search, in memory. */
 export const filterCatalogue = (
   rows: CatalogueExercise[],
-  filters: { category?: string; modality?: string; search?: string }
+  filters: { category?: string; modality?: string; search?: string; lifts?: boolean }
 ): CatalogueExercise[] => {
   const category = filters.category?.trim().toLowerCase()
   const modality = filters.modality?.trim().toLowerCase()
   const search = filters.search?.trim().toLowerCase()
 
   return rows.filter(exercise => {
+    // The weightlifting picker: every lift, whatever its modality (squats are Strength)
+    if (filters.lifts && !exercise.liftBase) return false
+
     if (category && !exercise.categoryLinks.some(
       link => link.category.name.toLowerCase() === category
     )) return false

@@ -10,12 +10,14 @@ datasource db {
 }
 
 model User {
-  id                    String                  @id @default(uuid())
-  email                 String                  @unique
+  id                    String                     @id @default(uuid())
+  email                 String                     @unique
   password              String
-  createdAt             DateTime                @default(now())
-  /** Bumped to revoke every token the user holds (see token-version.service). */
-  tokenVersion          Int                     @default(0)
+  createdAt             DateTime                   @default(now())
+  /**
+   * Bumped to revoke every token the user holds (see token-version.service).
+   */
+  tokenVersion          Int                        @default(0)
   profile               UserProfile?
   settings              Settings?
   biometrics            Biometric[]
@@ -26,7 +28,7 @@ model User {
   nutritionLogs         NutritionLog[]
   chatThreads           ChatThread[]
   notifications         Notification[]
-  customExercises       Exercise[]              @relation("CustomExercises")
+  customExercises       Exercise[]                 @relation("CustomExercises")
   pushSubscriptions     PushSubscription[]
   systemicFatigue       SystemicFatigue?
   strengthEstimates     ExerciseStrengthEstimate[]
@@ -38,19 +40,27 @@ model User {
   aiProposals           AiProposal[]
   passwordResets        PasswordResetToken[]
   favoriteExercises     FavoriteExercise[]
+  liftRecords           LiftRecord[]
+  weightliftingProfile  WeightliftingProfile?
 }
 
-/** A "forgot password" link. Only the token's hash is stored; rows are kept after use so a spent link stays detectable. */
+/**
+ * A "forgot password" link. Only the token's hash is stored; rows are kept after use so a spent link stays detectable.
+ */
 model PasswordResetToken {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  /** SHA-256 of the emailed token. */
-  tokenHash String   @unique
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /**
+   * SHA-256 of the emailed token.
+   */
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
-  /** Requesting IP. */
+  createdAt DateTime  @default(now())
+  /**
+   * Requesting IP.
+   */
   requestIp String?
 
   @@index([userId, createdAt])
@@ -60,33 +70,49 @@ model PasswordResetToken {
 // Notification opt-in. Every flag defaults false: a push subscription is
 // permission to deliver, not permission to send.
 model NotificationPreference {
-  userId           String    @id
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  /** Master switch. */
-  pushEnabled      Boolean   @default(false)
-  /** Rule-driven notifications (readiness, overreaching, inactivity). Never auto-suspends. */
-  essentialEnabled Boolean   @default(false)
-  /** AI-planned coaching nudges. Suspends itself when ignored. */
-  coachEnabled     Boolean   @default(false)
+  /**
+   * Master switch.
+   */
+  pushEnabled      Boolean @default(false)
+  /**
+   * Rule-driven notifications (readiness, overreaching, inactivity). Never auto-suspends.
+   */
+  essentialEnabled Boolean @default(false)
+  /**
+   * AI-planned coaching nudges. Suspends itself when ignored.
+   */
+  coachEnabled     Boolean @default(false)
 
-  /** IANA zone, needed to time anything to a local hour. */
-  timezone         String    @default("UTC")
-  /** Local hours; wraps midnight when start > end. */
-  quietStartHour   Int       @default(22)
-  quietEndHour     Int       @default(8)
-  /** Max notifications per rolling 24 h. */
-  dailyCap         Int       @default(3)
+  /**
+   * IANA zone, needed to time anything to a local hour.
+   */
+  timezone       String @default("UTC")
+  /**
+   * Local hours; wraps midnight when start > end.
+   */
+  quietStartHour Int    @default(22)
+  quietEndHour   Int    @default(8)
+  /**
+   * Max notifications per rolling 24 h.
+   */
+  dailyCap       Int    @default(3)
 
-  /** Consecutive coach notifications displayed but never opened. */
+  /**
+   * Consecutive coach notifications displayed but never opened.
+   */
   ignoredStreak    Int       @default(0)
   coachSuspendedAt DateTime?
 
-  /** Last authenticated request; notifications are suppressed while the user is active. */
-  lastSeenAt       DateTime?
+  /**
+   * Last authenticated request; notifications are suppressed while the user is active.
+   */
+  lastSeenAt DateTime?
 
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // Per-type opt-in; no row means "follow the tier".
@@ -102,11 +128,15 @@ model NotificationTypePref {
 // Per-user, per-day AI usage and cost, from the provider's own token counts.
 model AiUsageDaily {
   userId       String
-  /** UTC day, YYYY-MM-DD. */
+  /**
+   * UTC day, YYYY-MM-DD.
+   */
   day          String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   calls        Int      @default(0)
-  /** Notification-planner calls, capped separately from chat. */
+  /**
+   * Notification-planner calls, capped separately from chat.
+   */
   plannerCalls Int      @default(0)
   inputTokens  Int      @default(0)
   outputTokens Int      @default(0)
@@ -127,31 +157,41 @@ model PushSubscription {
 }
 
 model UserProfile {
-  userId      String   @id
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name        String
-  /** Superseded by birthDate; read only as a fallback. */
-  age         Int?
-  weight      Float?
-  height      Float?
-  gender      String?
-  phoneNumber String?
+  userId       String  @id
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  /**
+   * Superseded by birthDate; read only as a fallback.
+   */
+  age          Int?
+  weight       Float?
+  height       Float?
+  gender       String?
+  phoneNumber  String?
   fitnessLevel String?
-  goal        String?
+  goal         String?
 
   birthDate           DateTime?
-  /** Self-reported sessions per week. */
+  /**
+   * Self-reported sessions per week.
+   */
   trainingDaysPerWeek Int?
-  /** Years of training (fractional). */
+  /**
+   * Years of training (fractional).
+   */
   experienceYears     Float?
 
-  /** The onboarding gate: null redirects the app to /onboarding. */
+  /**
+   * The onboarding gate: null redirects the app to /onboarding.
+   */
   onboardingCompletedAt DateTime?
-  /** Set when the optional equipment/injury stage is answered; controls the Home prompt only. */
+  /**
+   * Set when the optional equipment/injury stage is answered; controls the Home prompt only.
+   */
   optionalStageDoneAt   DateTime?
 
-  equipment   UserEquipment[]
-  injuries    UserInjury[]
+  equipment UserEquipment[]
+  injuries  UserInjury[]
 }
 
 // Equipment the athlete has. No rows means "unanswered", never "owns nothing".
@@ -167,39 +207,51 @@ model UserEquipment {
 
 // A body area to train around. Filters and flags exercises; never feeds fatigue.
 model UserInjury {
-  id         String    @id @default(uuid())
+  id         String      @id @default(uuid())
   userId     String
   profile    UserProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
-  /** Null when the limitation does not map to a catalogued muscle. */
+  /**
+   * Null when the limitation does not map to a catalogued muscle.
+   */
   muscleId   String?
-  muscle     Muscle?   @relation(fields: [muscleId], references: [id])
+  muscle     Muscle?     @relation(fields: [muscleId], references: [id])
   label      String
-  /** 'avoid' hides matching exercises; 'caution' flags them. */
-  severity   String    @default("caution")
-  activeFrom DateTime  @default(now())
+  /**
+   * 'avoid' hides matching exercises; 'caution' flags them.
+   */
+  severity   String      @default("caution")
+  activeFrom DateTime    @default(now())
   resolvedAt DateTime?
 
   @@index([userId, resolvedAt])
 }
 
 model Settings {
-  userId                  String   @id
-  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  preferredUnit           String   @default("metric")
-  notificationEnabled     Boolean  @default(true)
-  inactivityDaysThreshold Int      @default(3)
-  theme                   String   @default("dark")
-  aiConsentEnabled        Boolean  @default(true)
+  userId                  String  @id
+  user                    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  preferredUnit           String  @default("metric")
+  notificationEnabled     Boolean @default(true)
+  inactivityDaysThreshold Int     @default(3)
+  theme                   String  @default("dark")
+  aiConsentEnabled        Boolean @default(true)
 
-  /** 'en' | 'el'. Used for messages sent with no request in flight (push, AI coach). */
-  language                String   @default("en")
+  /**
+   * 'en' | 'el'. Used for messages sent with no request in flight (push, AI coach).
+   */
+  language String @default("en")
 
-  /** Optional screen-lock PIN, bcrypt-hashed. Null when not set. */
-  pinHash                 String?
-  /** Consecutive wrong PIN entries. */
-  pinFailedAttempts       Int      @default(0)
-  /** PIN entry refused until this passes. */
-  pinLockedUntil          DateTime?
+  /**
+   * Optional screen-lock PIN, bcrypt-hashed. Null when not set.
+   */
+  pinHash           String?
+  /**
+   * Consecutive wrong PIN entries.
+   */
+  pinFailedAttempts Int       @default(0)
+  /**
+   * PIN entry refused until this passes.
+   */
+  pinLockedUntil    DateTime?
 }
 
 model Biometric {
@@ -224,24 +276,24 @@ enum BiometricType {
 }
 
 model Muscle {
-  id               String                  @id @default(uuid())
-  name             String                  @unique
+  id                    String                 @id @default(uuid())
+  name                  String                 @unique
   // Hours for this muscle's fatigue to halve.
-  recoveryHalfLifeHours Float              @default(15)
-  musclePaths      MusclePath[]
-  exerciseLinks    MuscleExercise[]
-  fatigueLogs      MuscleFatigueLog[]
-  fatigueCurrent   MuscleFatigueCurrent[]
-  injuries         UserInjury[]
+  recoveryHalfLifeHours Float                  @default(15)
+  musclePaths           MusclePath[]
+  exerciseLinks         MuscleExercise[]
+  fatigueLogs           MuscleFatigueLog[]
+  fatigueCurrent        MuscleFatigueCurrent[]
+  injuries              UserInjury[]
 }
 
 model MusclePath {
-  id        String  @id @default(uuid())
+  id        String @id @default(uuid())
   muscleId  String
-  muscle    Muscle  @relation(fields: [muscleId], references: [id])
+  muscle    Muscle @relation(fields: [muscleId], references: [id])
   svgPathId String
-  pathData  String  @db.Text
-  side      String  @default("front")
+  pathData  String @db.Text
+  side      String @default("front")
 }
 
 model Modality {
@@ -251,43 +303,52 @@ model Modality {
 }
 
 model ExerciseCategory {
-  id            String               @id @default(uuid())
-  name          String               @unique
+  id            String                @id @default(uuid())
+  name          String                @unique
   exerciseLinks ExerciseCategoryMap[]
 }
 
 model Exercise {
-  id               String               @id @default(uuid())
-  name             String
-  modalityId       String
-  modality         Modality             @relation(fields: [modalityId], references: [id])
-  description      String?              @db.Text
+  id                  String                     @id @default(uuid())
+  name                String
+  modalityId          String
+  modality            Modality                   @relation(fields: [modalityId], references: [id])
+  description         String?                    @db.Text
   // Mechanical damage per unit of work, relative to a normal barbell lift
   // (eccentric and impact-heavy movements are higher).
-  damageFactor     Float                @default(1.0)
+  damageFactor        Float                      @default(1.0)
   // Typical speed, to convert distance into comparable work. Null when distance
   // is meaningless for the movement.
-  referenceSpeedKmh Float?
+  referenceSpeedKmh   Float?
   // What measures the movement and shapes the cardio screen: 'gps' (map),
   // 'machine' (pace, no route) or 'reps' (counted). Independent of referenceSpeedKmh.
-  cardioTracking   String               @default("gps")
+  cardioTracking      String                     @default("gps")
   // Typical cadence (counts/min) for a 'reps' movement, to convert counts into work.
   referenceCadenceRpm Float?
   // What the count is called ('skips', 'floors'); wording only.
-  repUnit          String?
+  repUnit             String?
   // Working load for ~10 reps as a fraction of bodyweight (trained adult male
   // reference), used for first-time weight suggestions. Null when unloaded.
-  loadFactor       Float?
-  createdByUserId  String?
-  createdByUser    User?                @relation("CustomExercises", fields: [createdByUserId], references: [id])
-  muscleLinks      MuscleExercise[]
-  categoryLinks    ExerciseCategoryMap[]
-  equipmentLinks   EquipmentExercise[]
-  media            Media[]
-  workoutExercises WorkoutExercise[]
-  strengthEstimates ExerciseStrengthEstimate[]
-  templateExercises TemplateExercise[]
-  favoritedBy      FavoriteExercise[]
+  loadFactor          Float?
+  // Weightlifting: which competition max this lift's percentages refer to
+  // (SNATCH, CLEAN, JERK, CLEAN_AND_JERK, FRONT_SQUAT, BACK_SQUAT). Null for
+  // everything that isn't part of weightlifting training.
+  liftBase            String?
+  // Which start / receive options apply ('snatch', 'clean', 'jerk'); null when
+  // the lift has none (pulls, squats, C&J).
+  liftStyle           String?
+  createdByUserId     String?
+  createdByUser       User?                      @relation("CustomExercises", fields: [createdByUserId], references: [id])
+  muscleLinks         MuscleExercise[]
+  categoryLinks       ExerciseCategoryMap[]
+  equipmentLinks      EquipmentExercise[]
+  media               Media[]
+  workoutExercises    WorkoutExercise[]
+  strengthEstimates   ExerciseStrengthEstimate[]
+  templateExercises   TemplateExercise[]
+  favoritedBy         FavoriteExercise[]
+  liftRecords         LiftRecord[]
+
   @@unique([name])
 }
 
@@ -350,10 +411,10 @@ model Media {
 }
 
 model WorkoutSession {
-  id               String            @id @default(uuid())
+  id               String             @id @default(uuid())
   userId           String
-  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  dateTime         DateTime          @default(now())
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateTime         DateTime           @default(now())
   duration         Int?
   avgRpe           Float?
   totalVolume      Float?
@@ -363,7 +424,7 @@ model WorkoutSession {
   notes            String?
   // The saved plan this session came from, if any.
   templateId       String?
-  template         WorkoutTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  template         WorkoutTemplate?   @relation(fields: [templateId], references: [id], onDelete: SetNull)
   workoutExercises WorkoutExercise[]
   fatigueLogs      MuscleFatigueLog[]
   scheduled        ScheduledWorkout?
@@ -373,37 +434,38 @@ model WorkoutSession {
 }
 
 model WorkoutExercise {
-  id        String         @id @default(uuid())
-  sessionId String
-  session   WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  id         String         @id @default(uuid())
+  sessionId  String
+  session    WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   exerciseId String
-  exercise  Exercise       @relation(fields: [exerciseId], references: [id])
+  exercise   Exercise       @relation(fields: [exerciseId], references: [id])
   orderIndex Int
-  notes     String?
-  sets      WorkoutSet[]
+  notes      String?
+  sets       WorkoutSet[]
 
   @@index([sessionId])
   @@index([exerciseId])
 }
 
 model WorkoutSet {
-  id                 String            @id @default(uuid())
-  workoutExerciseId  String
-  workoutExercise    WorkoutExercise   @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
-  setNumber          Int
-  setType            SetType
-  rpe                Float?
-  restSeconds        Int?
-  strength           SetStrength?
-  calisthenics       SetCalisthenics?
-  cardio             SetCardio?
-  wod                SetWOD?
-  mobility           SetMobility?
-  runTrack           RunTrack?
+  id                String           @id @default(uuid())
+  workoutExerciseId String
+  workoutExercise   WorkoutExercise  @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
+  setNumber         Int
+  setType           SetType
+  rpe               Float?
+  restSeconds       Int?
+  strength          SetStrength?
+  calisthenics      SetCalisthenics?
+  cardio            SetCardio?
+  wod               SetWOD?
+  mobility          SetMobility?
+  runTrack          RunTrack?
+  lift              SetLift?
 
-  @@index([workoutExerciseId])
   // One row per set: re-logging corrects the set in place.
   @@unique([workoutExerciseId, setNumber])
+  @@index([workoutExerciseId])
 }
 
 enum SetType {
@@ -482,6 +544,49 @@ model SetMobility {
   time  Int?
 }
 
+/// Weightlifting detail on a STRENGTH set (weight and reps stay in SetStrength,
+/// so volume, fatigue and history treat it like any barbell set).
+model SetLift {
+  setId    String     @id
+  set      WorkoutSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  /// Reps made out of SetStrength.reps; a miss still costs fatigue, so it's logged.
+  madeReps Int
+  /// 'floor' | 'hang_above_knee' | 'hang_knee' | 'hang_below_knee' | 'blocks' |
+  /// 'front' | 'behind_neck'. Null for lifts without options.
+  start    String?
+  /// 'squat' | 'power' | 'muscle' | 'split' | 'push'. Null for lifts without options.
+  receive  String?
+}
+
+/// A best the athlete entered by hand (setup), from before they logged here.
+/// Bests from logged sets are not stored: they're read from SetLift, so
+/// deleting a session can never leave a stale record behind.
+model LiftRecord {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise  @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  /// `${start}|${receive}`, '' when the lift has no options
+  variant    String    @default("")
+  reps       Int       @default(1)
+  weight     Float
+  achievedAt DateTime?
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([userId, exerciseId, variant, reps])
+}
+
+/// How long the athlete has done weightlifting. Separate from the general
+/// fitness level: a strong beginner still can't turn a squat into a clean.
+model WeightliftingProfile {
+  userId     String   @id
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 'beginner' | 'intermediate' | 'advanced'
+  experience String
+  updatedAt  DateTime @updatedAt
+}
+
 model MuscleFatigueCurrent {
   userId           String
   muscleId         String
@@ -516,30 +621,30 @@ model ExerciseStrengthEstimate {
 }
 
 model MuscleFatigueLog {
-  id               String         @id @default(uuid())
-  userId           String
-  muscleId         String
-  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  muscle           Muscle         @relation(fields: [muscleId], references: [id])
-  source           String         @default("workout")
-  delta            Float
+  id                String          @id @default(uuid())
+  userId            String
+  muscleId          String
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  muscle            Muscle          @relation(fields: [muscleId], references: [id])
+  source            String          @default("workout")
+  delta             Float
   fatigueLevelAfter Float
-  createdAt        DateTime       @default(now())
-  workoutSessionId String?
-  workoutSession   WorkoutSession? @relation(fields: [workoutSessionId], references: [id])
+  createdAt         DateTime        @default(now())
+  workoutSessionId  String?
+  workoutSession    WorkoutSession? @relation(fields: [workoutSessionId], references: [id])
 
   @@index([userId])
   @@index([workoutSessionId])
 }
 
 model SleepLog {
-  id         String   @id @default(uuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sleepDate  DateTime
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sleepDate   DateTime
   durationMin Int
-  sleepScore Float?
-  notes      String?
+  sleepScore  Float?
+  notes       String?
 
   @@index([userId, sleepDate])
 }
@@ -557,23 +662,23 @@ model NutritionLog {
 }
 
 model ChatThread {
-  id        String    @id @default(uuid())
+  id        String   @id @default(uuid())
   userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime  @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
   messages  AIChat[]
 
   @@index([userId])
 }
 
 model AIChat {
-  id        String     @id @default(uuid())
-  threadId  String
-  thread    ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  userId    String
-  messageText String   @db.Text
-  sender    String
-  dateTime  DateTime   @default(now())
+  id          String     @id @default(uuid())
+  threadId    String
+  thread      ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  userId      String
+  messageText String     @db.Text
+  sender      String
+  dateTime    DateTime   @default(now())
 
   @@index([threadId, dateTime])
 }
@@ -581,60 +686,83 @@ model AIChat {
 // A notification's whole life (planned → sent → displayed → clicked). The daily
 // cap, cooldowns, dedupe, ghost detection and engagement all read this table.
 model Notification {
-  id        String   @id @default(uuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type      String
-  title     String
-  body      String
-  /** planned | sent | displayed | clicked | dismissed | failed */
-  status    String   @default("planned")
-  /** essential | coach */
-  tier      String   @default("essential")
-  /** rule | ai */
-  source    String   @default("rule")
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type   String
+  title  String
+  body   String
+  /**
+   * planned | sent | displayed | clicked | dismissed | failed
+   */
+  status String @default("planned")
+  /**
+   * essential | coach
+   */
+  tier   String @default("essential")
+  /**
+   * rule | ai
+   */
+  source String @default("rule")
 
-  /** Blocks repeats; typically type + local day. */
-  dedupeKey String?
-  /** When to send; null means the next tick. */
+  /**
+   * Blocks repeats; typically type + local day.
+   */
+  dedupeKey  String?
+  /**
+   * When to send; null means the next tick.
+   */
   plannedFor DateTime?
 
-  createdAt DateTime @default(now())
-  /** Accepted by the push service — not proof of delivery. */
+  createdAt   DateTime  @default(now())
+  /**
+   * Accepted by the push service — not proof of delivery.
+   */
   sentAt      DateTime?
-  /** Rendered on the device (the delivery receipt). */
+  /**
+   * Rendered on the device (the delivery receipt).
+   */
   displayedAt DateTime?
   clickedAt   DateTime?
   dismissedAt DateTime?
-  /** Why a send failed. */
+  /**
+   * Why a send failed.
+   */
   failReason  String?
 
   @@unique([userId, dedupeKey])
   @@index([userId, status, plannedFor])
 }
+
 // ── saved plans ───────────────────────────────────────────────────────────
 
-/** A saved workout plan — an intention, carrying no training load until performed. */
+/**
+ * A saved workout plan — an intention, carrying no training load until performed.
+ */
 model WorkoutTemplate {
-  id          String   @id @default(uuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name        String
-  notes       String?
-  /** user | ai */
-  source      String   @default("user")
+  id     String  @id @default(uuid())
+  userId String
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name   String
+  notes  String?
+  /**
+   * user | ai
+   */
+  source String  @default("user")
 
-  /** Archived rather than deleted, so sessions keep their templateId. */
+  /**
+   * Archived rather than deleted, so sessions keep their templateId.
+   */
   archivedAt      DateTime?
   lastPerformedAt DateTime?
-  timesPerformed  Int      @default(0)
+  timesPerformed  Int       @default(0)
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  exercises   TemplateExercise[]
-  scheduled   ScheduledWorkout[]
-  sessions    WorkoutSession[]
+  exercises TemplateExercise[]
+  scheduled ScheduledWorkout[]
+  sessions  WorkoutSession[]
 
   @@index([userId, archivedAt])
 }
@@ -653,7 +781,9 @@ model TemplateExercise {
   @@index([exerciseId])
 }
 
-/** One planned set; flat, unlike the per-modality tables of WorkoutSet. */
+/**
+ * One planned set; flat, unlike the per-modality tables of WorkoutSet.
+ */
 model TemplateSet {
   id                 String           @id @default(uuid())
   templateExerciseId String
@@ -663,7 +793,9 @@ model TemplateSet {
   weight             Float?
   rpe                Float?
   restSeconds        Int?
-  /** Cardio / WOD targets. */
+  /**
+   * Cardio / WOD targets.
+   */
   distance           Float?
   time               Int?
   rounds             Float?
@@ -671,29 +803,37 @@ model TemplateSet {
   @@unique([templateExerciseId, setNumber])
 }
 
-/** A template on a date (standby). Its reminder is a planned Notification row. */
+/**
+ * A template on a date (standby). Its reminder is a planned Notification row.
+ */
 model ScheduledWorkout {
-  id           String          @id @default(uuid())
-  userId       String
-  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  templateId   String
-  template     WorkoutTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  id         String          @id @default(uuid())
+  userId     String
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  templateId String
+  template   WorkoutTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
 
-  scheduledFor DateTime
-  reminderAt   DateTime?
-  /** The reminder's Notification row, so cancelling can withdraw it. */
+  scheduledFor   DateTime
+  reminderAt     DateTime?
+  /**
+   * The reminder's Notification row, so cancelling can withdraw it.
+   */
   notificationId String?
 
-  /** standby | started | completed | skipped | cancelled */
-  status       String          @default("standby")
+  /**
+   * standby | started | completed | skipped | cancelled
+   */
+  status String @default("standby")
 
-  /** The session fulfilling this slot. */
-  sessionId    String?         @unique
-  session      WorkoutSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
-  completedAt  DateTime?
+  /**
+   * The session fulfilling this slot.
+   */
+  sessionId   String?         @unique
+  session     WorkoutSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  completedAt DateTime?
 
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([userId, status, scheduledFor])
 }
@@ -704,22 +844,32 @@ model ScheduledWorkout {
  * gets applied.
  */
 model AiProposal {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   threadId  String?
-  /** The assistant message the card belongs to. */
+  /**
+   * The assistant message the card belongs to.
+   */
   messageId String?
-  /** create_template | schedule_workout | create_exercise */
+  /**
+   * create_template | schedule_workout | create_exercise
+   */
   kind      String
-  /** The validated draft, applied verbatim on accept. */
+  /**
+   * The validated draft, applied verbatim on accept.
+   */
   payload   Json
-  /** pending | applied | rejected | expired */
-  status    String   @default("pending")
-  /** Drafts expire, so a stale card cannot be applied. */
+  /**
+   * pending | applied | rejected | expired
+   */
+  status    String    @default("pending")
+  /**
+   * Drafts expire, so a stale card cannot be applied.
+   */
   expiresAt DateTime
   appliedAt DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   @@index([userId, status])
 }

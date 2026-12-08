@@ -6,9 +6,21 @@
 import {
   z, id, kg, addedKg, reps, count, rpe, seconds, distanceKm, rounds, restSeconds, notes,
 } from '../lib/validate'
+import { RECEIVES, STARTS } from '../services/weightlifting.service'
 
 /** Sets per exercise. */
 const setNumber = z.number().int().min(1).max(200)
+
+/**
+ * Weightlifting detail on a strength set: how many reps were made, and the
+ * variant (start / receive). Which options a lift accepts, and made ≤ reps,
+ * are checked in the controller, which knows the exercise.
+ */
+export const liftDetail = z.object({
+  madeReps: reps,
+  start: z.enum(STARTS).nullish(),
+  receive: z.enum(RECEIVES).nullish(),
+})
 
 /** Fields every set carries. RPE and rest are nullish: unrecorded differs from a default. */
 const setBase = {
@@ -25,6 +37,8 @@ export const logSetSchema = z.discriminatedUnion('setType', [
     setType: z.literal('STRENGTH'),
     reps: reps.optional(),
     weight: kg.optional(),
+    /** Weightlifting lifts only */
+    lift: liftDetail.optional(),
   }),
   z.object({
     ...setBase,

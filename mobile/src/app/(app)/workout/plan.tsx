@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-controller'
 import { LightbulbIcon, ModalityIcon } from '../../../components/icons'
+import { LiftPlanCard } from '../../../components/workout/LiftPlanCard'
 import { useTabBarClearance } from '../../../components/workout/ContinueTray'
 import { NumberInput } from '../../../components/workout/NumberInput'
 import { StepButton } from '../../../components/workout/Stepper'
@@ -86,9 +87,14 @@ export default function PlanSets() {
         </View>
 
         <View className="gap-4">
-          {selected.map((se, ei) => (
-            <ExerciseCard key={se.exercise.id} se={se} ei={ei} />
-          ))}
+          {/* Weightlifting lifts plan in % of a max; everything else in reps × kg × RPE */}
+          {selected.map((se, ei) =>
+            se.lift ? (
+              <LiftPlanCard key={se.exercise.id} se={se} ei={ei} />
+            ) : (
+              <ExerciseCard key={se.exercise.id} se={se} ei={ei} />
+            ),
+          )}
           <Pressable
             onPress={() => router.back()}
             className="items-center rounded-card border border-dashed border-dark-500 bg-dark-800 py-4 active:opacity-70"

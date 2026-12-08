@@ -66,6 +66,7 @@ const MODALITY_FILTERS: { value: string; label: MessageKey }[] = [
   { value: 'Cardio', label: 'modality.cardio' },
   { value: 'Mobility', label: 'modality.mobility' },
   { value: 'WOD', label: 'modality.wod' },
+  { value: 'Weightlifting', label: 'modality.weightlifting' },
 ]
 
 export default function History() {

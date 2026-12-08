@@ -1,6 +1,7 @@
 import api from './api'
 import { PlannedSet, SetPayload } from '../lib/workout'
 import { WorkoutSession } from '../types'
+import type { SetPr } from './weightlifting.service'
 
 /**
  * Ported from frontend/src/services/workout.service.ts: the calls the strength
@@ -65,9 +66,10 @@ export const workoutService = {
    * sending the same set again corrects it rather than duplicating it. That is
    * what makes the offline queue's retries safe.
    */
-  logSet: async (sessionId: string, data: SetPayload) => {
+  logSet: async (sessionId: string, data: SetPayload): Promise<{ prs: SetPr[] }> => {
     const res = await api.post(`/workout/sessions/${sessionId}/sets`, data)
-    return res.data.data
+    // PRs only come back for weightlifting sets
+    return { prs: res.data.prs ?? [] }
   },
 
   finishSession: async (sessionId: string, duration: number): Promise<FinishResult> => {
