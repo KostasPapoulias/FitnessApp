@@ -39,7 +39,7 @@ export function AuthForm({ subtitle, children, footer }: {
 
         <View className="flex-1 justify-center py-10">
           <View className="mb-10">
-            <Text className="text-4xl font-bold text-white">SomaTrack</Text>
+            <Text className="text-4xl font-bold text-dark-100">SomaTrack</Text>
             <Text className="mt-2 text-dark-300">{subtitle}</Text>
           </View>
           <View className="gap-4">{children}</View>

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { useHistory } from '../../../hooks/useHistory'
 import { MessageKey, useT } from '../../../i18n'
+import { useThemeColors } from '../../../theme/useThemeColors'
 import { HistoryRow } from '../../../types'
 
 /** Workout history, newest first, cursor-paged with lean rows. */
@@ -110,6 +111,7 @@ export default function History() {
 function HistoryList({ filter }: { filter: string }) {
   const translation = useT()
   const { t, tn } = translation
+  const { teal } = useThemeColors()
   const { sessions, hasMore, isLoading, isLoadingMore, isRefreshing, error, loadMore, refresh } =
     useHistory(filter === 'All' ? undefined : filter)
 
@@ -136,15 +138,15 @@ function HistoryList({ filter }: { filter: string }) {
       onEndReached={hasMore ? loadMore : undefined}
       onEndReachedThreshold={0.5}
       // Pull down to refresh, the native gesture
-      refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor="#00D4AA" />}
+      refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor={teal} />}
       ListEmptyComponent={
         error === 'load' ? (
           <View className="rounded-card border border-brand-red/30 bg-dark-800 p-4">
-            <Text className="text-sm text-white">{t('history.loadError')}</Text>
+            <Text className="text-sm text-dark-100">{t('history.loadError')}</Text>
           </View>
         ) : (
           <View className="rounded-card border border-dark-600 bg-dark-800 p-5">
-            <Text className="text-sm font-semibold text-white">
+            <Text className="text-sm font-semibold text-dark-100">
               {t(filter === 'All' ? 'history.emptyAll' : 'history.emptyFiltered')}
             </Text>
             <Text className="mt-2 text-xs leading-relaxed text-dark-300">
@@ -155,7 +157,7 @@ function HistoryList({ filter }: { filter: string }) {
       }
       ListFooterComponent={
         sessions.length === 0 ? undefined : isLoadingMore ? (
-          <ActivityIndicator className="mt-3" color="#00D4AA" />
+          <ActivityIndicator className="mt-3" color={teal} />
         ) : error === 'loadMore' ? (
           <Pressable onPress={loadMore} className="mt-3 items-center active:opacity-70">
             <Text className="text-xs text-brand-red">{t('history.loadMoreError')}</Text>
@@ -181,7 +183,7 @@ function SessionRow({ session, translation }: { session: HistoryRow; translation
   return (
     <View className="rounded-card border border-dark-600 bg-dark-800 p-3.5">
       <View className="flex-row items-center gap-2">
-        <Text className="text-sm font-bold text-white">{fmtDate(session.dateTime, translation.intl)}</Text>
+        <Text className="text-sm font-bold text-dark-100">{fmtDate(session.dateTime, translation.intl)}</Text>
         {session.templateName && (
           <Text
             numberOfLines={1}

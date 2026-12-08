@@ -50,12 +50,14 @@ Docs: https://docs.expo.dev/eas/index.md
   - `store/`: zustand stores, persisted with AsyncStorage.
   - `i18n/` and `types/`: copied from `frontend/` unchanged, apart from a Hermes `Intl.PluralRules` fallback in i18n.
   - `lib/`: helpers. `config.ts` reads `EXPO_PUBLIC_API_URL`.
+  - `components/muscle/`: the body map, drawn with `react-native-svg`. `bodyPaths.ts` is generated from `assets/body/*.svg` by `node scripts/build-body-paths.mjs`; don't edit it by hand.
 - **Auth:**
   - The JWT lives in SecureStore via `lib/tokenStorage.ts`, which also keeps an in-memory copy so axios can read it synchronously.
   - `useAuthStore.bootstrap()` runs once at launch. Until it finishes, `isBootstrapping` is true.
   - A 401 (except from credential endpoints) calls `logout()` through `setUnauthorizedHandler`. Navigation then reacts to `isAuthenticated`, with no manual redirects.
   - Network errors do **not** sign the user out.
 - **Styling:** NativeWind v4 (Tailwind 3). Use `className` on RN components. The theme in `tailwind.config.js` matches the web (`bg-dark-900`, `text-brand-teal`, `rounded-card`, …). `global.css` is imported only in `src/app/_layout.tsx`.
+  - **Light / dark theme:** themed colours live only in `src/theme/palette.js`. Tailwind turns them into CSS variables, so `bg-dark-900` / `text-dark-100` / `text-brand-teal` switch by themselves. Never hardcode a hex or `text-white`. Props that take a colour (tab bar, headers, spinners, SVG) read `useThemeColors()`. The choice (System / Light / Dark) is `useThemeStore`, kept on the device.
 - **Backend URL:** `EXPO_PUBLIC_API_URL` has **no `/api` suffix** (services add the path).
   - Dev: set it in `.env.local`. It's either the Render URL, or the Mac's LAN IP (`http://<ip>:3001`) for a local backend. Never `localhost` on a phone.
   - EAS builds: `.env.local` is gitignored and not uploaded, so the URL is set per profile in `eas.json`.

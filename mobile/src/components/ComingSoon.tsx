@@ -7,7 +7,7 @@ export function ComingSoon({ title }: { title: string }) {
   const { t } = useT()
   return (
     <Screen scroll>
-      <Text className="text-3xl font-bold text-white">{title}</Text>
+      <Text className="text-3xl font-bold text-dark-100">{title}</Text>
       <View className="mt-24 items-center">
         <Text className="text-dark-300">{t('common.comingSoon')}</Text>
       </View>

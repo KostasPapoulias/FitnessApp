@@ -1,6 +1,8 @@
 import { Stack } from "expo-router";
+import { useThemeColors } from "../../theme/useThemeColors";
 
 /** Signed in but not onboarded: only the onboarding wizard is reachable (see the root layout). */
 export default function OnboardingLayout() {
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#111111" } }} />;
+  const colors = useThemeColors();
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.neutral[900] } }} />;
 }

@@ -97,6 +97,7 @@ export const en = {
   'home.legendModerate': 'Moderate',
   'home.legendFatigue': 'Fatigue',
   'home.setupTitle': 'Finish your setup',
+  'home.loadError': "Couldn't load your fatigue. Pull down to try again.",
   'home.setupBody': 'Tell us your equipment and any injuries so we only suggest sessions you can actually do.',
 
   'muscle.ready': 'Ready',
@@ -203,6 +204,10 @@ export const en = {
   'profile.weight': 'Weight',
   'profile.age': 'Age',
   'profile.gender': 'Gender',
+  'profile.appearance': 'Appearance',
+  'theme.system': 'System',
+  'theme.light': 'Light',
+  'theme.dark': 'Dark',
 
   'profile.summary': 'Training Summary',
   'profile.workouts': 'Workouts',
@@ -400,6 +405,7 @@ export const en = {
   'common.remove': 'Remove',
   'common.keepIt': 'Keep it',
   'common.close': 'Close',
+  'common.saveError': "Couldn't save. Try again.",
   'common.tryAgain': 'Try again',
   'common.done': 'Done',
   'common.loading': 'Loading…',

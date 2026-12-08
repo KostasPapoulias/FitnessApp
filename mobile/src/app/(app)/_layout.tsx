@@ -1,5 +1,6 @@
 import { NativeTabs } from "expo-router/native-tabs";
 import { useT } from "../../i18n";
+import { useThemeColors } from "../../theme/useThemeColors";
 
 /**
  * The signed-in app: native bottom tabs (UITabBar on iOS, Material on Android).
@@ -8,8 +9,9 @@ import { useT } from "../../i18n";
  */
 export default function AppLayout() {
   const { t } = useT();
+  const colors = useThemeColors();
   return (
-    <NativeTabs backgroundColor="#1A1A1A" tintColor="#00D4AA" iconColor="#888888">
+    <NativeTabs backgroundColor={colors.neutral[800]} tintColor={colors.teal} iconColor={colors.neutral[300]}>
       <NativeTabs.Trigger name="(home)">
         <NativeTabs.Trigger.Label>{t("nav.home")}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />

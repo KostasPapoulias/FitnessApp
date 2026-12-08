@@ -103,6 +103,7 @@ export const el: Record<MessageKey, string> = {
   'home.legendModerate': 'Μέτρια',
   'home.legendFatigue': 'Κόπωση',
   'home.setupTitle': 'Ολοκλήρωσε τη ρύθμιση',
+  'home.loadError': 'Δεν φορτώθηκε η κόπωσή σου. Σύρε προς τα κάτω για να δοκιμάσεις ξανά.',
   'home.setupBody': 'Πες μας τι εξοπλισμό έχεις και αν έχεις τραυματισμούς, για να προτείνουμε μόνο προπονήσεις που μπορείς πραγματικά να κάνεις.',
 
   'muscle.ready': 'Ολοκληρώθηκε',
@@ -209,6 +210,10 @@ export const el: Record<MessageKey, string> = {
   'profile.weight': 'Βάρος',
   'profile.age': 'Ηλικία',
   'profile.gender': 'Φύλο',
+  'profile.appearance': 'Εμφάνιση',
+  'theme.system': 'Σύστημα',
+  'theme.light': 'Φωτεινό',
+  'theme.dark': 'Σκοτεινό',
 
   'profile.summary': 'Σύνοψη προπόνησης',
   'profile.workouts': 'Προπονήσεις',
@@ -406,6 +411,7 @@ export const el: Record<MessageKey, string> = {
   'common.remove': 'Αφαίρεση',
   'common.keepIt': 'Να μείνει',
   'common.close': 'Κλείσιμο',
+  'common.saveError': 'Δεν αποθηκεύτηκε. Δοκίμασε ξανά.',
   'common.tryAgain': 'Δοκίμασε ξανά',
   'common.done': 'Έτοιμο',
   'common.loading': 'Φόρτωση…',

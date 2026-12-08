@@ -7,6 +7,7 @@ import api, { setUnauthorizedHandler } from '../services/api'
 import { settingsService } from '../services/settings.service'
 import { User } from '../types'
 import { useLocaleStore } from './useLocaleStore'
+import { useFatigueStore } from './useFatigueStore'
 
 /**
  * Who is signed in. Ported from frontend/src/store/useAuthStore.ts.
@@ -107,6 +108,8 @@ export const useAuthStore = create<AuthStore>()(
         await clearToken()
         // TODO when the workout store is ported: also clear the persisted
         // in-progress workout, which belongs to this account.
+        // In-memory data of this account, so the next one never sees it
+        useFatigueStore.getState().reset()
         set({ user: null, isAuthenticated: false, isBootstrapping: false })
       },
 

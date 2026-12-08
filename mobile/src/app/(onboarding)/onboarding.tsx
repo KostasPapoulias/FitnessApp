@@ -12,6 +12,7 @@ import {
   OnboardingAnswers, feetInchesToCm, lbToKg, onboardingService,
 } from "../../services/onboarding.service";
 import { useAuthStore } from "../../store/useAuthStore";
+import { useThemeColors } from "../../theme/useThemeColors";
 
 /**
  * The gated onboarding stage, ported from frontend/src/pages/Onboarding.tsx:
@@ -37,6 +38,7 @@ export default function Onboarding() {
   const fetchMe = useAuthStore((s) => s.fetchMe);
   const { t } = useT();
   const insets = useSafeAreaInsets();
+  const colors = useThemeColors();
   const imperial = user?.settings?.preferredUnit === "imperial";
 
   const [step, setStep] = useState(0);
@@ -131,7 +133,7 @@ export default function Onboarding() {
   return (
     <KeyboardAvoidingView
       // style, not className: NativeWind only styles React Native's own components
-      style={{ flex: 1, backgroundColor: "#111111" }}
+      style={{ flex: 1, backgroundColor: colors.neutral[900] }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <View className="flex-1 px-6" style={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }}>
@@ -278,7 +280,7 @@ export default function Onboarding() {
 function Step({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
     <View>
-      <Text className="text-3xl font-bold text-white">{title}</Text>
+      <Text className="text-3xl font-bold text-dark-100">{title}</Text>
       {subtitle ? <Text className="mb-8 mt-2 leading-relaxed text-dark-300">{subtitle}</Text> : null}
       {children}
     </View>
@@ -305,7 +307,7 @@ function Choice({ selected, onPress, label, blurb }: {
       accessibilityState={{ checked: selected }}
       className={`rounded-btn border px-4 py-4 ${selected ? "border-brand-teal bg-brand-teal/10" : "border-dark-600 bg-dark-800"}`}
     >
-      <Text className={`font-semibold ${selected ? "text-brand-teal" : "text-white"}`}>{label}</Text>
+      <Text className={`font-semibold ${selected ? "text-brand-teal" : "text-dark-100"}`}>{label}</Text>
       {blurb ? <Text className="mt-0.5 text-sm text-dark-300">{blurb}</Text> : null}
     </Pressable>
   );
@@ -315,7 +317,7 @@ function IntroStep({ name }: { name?: string }) {
   const { t } = useT();
   return (
     <View className="flex-1 justify-center">
-      <Text className="text-4xl font-bold leading-tight text-white">
+      <Text className="text-4xl font-bold leading-tight text-dark-100">
         {name ? t("onboarding.welcomeName", { name }) : t("onboarding.welcome")}
       </Text>
       <Text className="mt-4 leading-relaxed text-dark-300">{t("onboarding.intro1")}</Text>

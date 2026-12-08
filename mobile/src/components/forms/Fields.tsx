@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Text, TextInput, TextInputInstance, View } from 'react-native'
 import { MessageKey, useT } from '../../i18n'
+import { useThemeColors } from '../../theme/useThemeColors'
 
 /**
  * Shared form fields for Onboarding (and later Edit Profile), ported from
@@ -36,7 +37,7 @@ export const LIMITS = {
 const borderClass = (invalid: boolean, focused: boolean) =>
   invalid ? 'border-brand-red' : focused ? 'border-brand-teal' : 'border-dark-600'
 
-const INPUT = 'rounded-btn border bg-dark-700 px-4 py-3 text-base text-white'
+const INPUT = 'rounded-btn border bg-dark-700 px-4 py-3 text-base text-dark-100'
 
 export function NumberField({
   value, onChange, unit, placeholder, limits, decimal = false, label,
@@ -51,6 +52,7 @@ export function NumberField({
 }) {
   const { t } = useT()
   const [focused, setFocused] = useState(false)
+  const colors = useThemeColors()
   const parsed = num(value)
   // Only flag a value once it is out of range when complete
   const invalid = parsed !== null && !within(parsed, limits)
@@ -62,7 +64,7 @@ export function NumberField({
         <TextInput
           value={value}
           placeholder={placeholder}
-          placeholderTextColor="#333333"
+          placeholderTextColor={colors.neutral[500]}
           // The phone's number pad replaces the web's inputMode
           keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
           onChangeText={(text) => {
@@ -104,12 +106,13 @@ function DatePart({
   onFilled?: () => void
 }) {
   const [focused, setFocused] = useState(false)
+  const colors = useThemeColors()
   return (
     <TextInput
       ref={inputRef}
       value={value}
       placeholder={placeholder}
-      placeholderTextColor="#333333"
+      placeholderTextColor={colors.neutral[500]}
       keyboardType="number-pad"
       maxLength={maxLength}
       onChangeText={(text) => {

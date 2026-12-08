@@ -8,14 +8,19 @@ import { useEffect, useState } from "react";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useAuthStore } from "../store/useAuthStore";
 import { useLocaleStore } from "../store/useLocaleStore";
+import { useThemeStore } from "../store/useThemeStore";
+import { useThemeColors } from "../theme/useThemeColors";
 
 // Keep the native splash up until we know which screen to show
 SplashScreen.preventAutoHideAsync();
 
-/** True once the locale store has been read back from AsyncStorage (async on native). */
-function useLocaleHydrated() {
-  const [hydrated, setHydrated] = useState(useLocaleStore.persist.hasHydrated());
-  useEffect(() => useLocaleStore.persist.onFinishHydration(() => setHydrated(true)), []);
+/** A persisted zustand store's `persist` API (the part we need). */
+type Persisted = { persist: { hasHydrated: () => boolean; onFinishHydration: (fn: () => void) => () => void } };
+
+/** True once a persisted store has been read back from AsyncStorage (async on native). */
+function useHydrated(store: Persisted) {
+  const [hydrated, setHydrated] = useState(store.persist.hasHydrated());
+  useEffect(() => store.persist.onFinishHydration(() => setHydrated(true)), [store]);
   return hydrated;
 }
 
@@ -36,14 +41,17 @@ export default function RootLayout() {
   const needsOnboarding = useAuthStore(
     (s) => s.isAuthenticated && s.user != null && !s.user.profile?.onboardingCompletedAt
   );
-  const localeHydrated = useLocaleHydrated();
+  const localeHydrated = useHydrated(useLocaleStore);
+  // Wait for the saved theme too, so the app never flashes the wrong one
+  const themeHydrated = useHydrated(useThemeStore);
+  const colors = useThemeColors();
 
   // Once per launch: read the saved token and confirm it with the server
   useEffect(() => {
     void useAuthStore.getState().bootstrap();
   }, []);
 
-  const ready = !isBootstrapping && localeHydrated;
+  const ready = !isBootstrapping && localeHydrated && themeHydrated;
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
@@ -55,8 +63,9 @@ export default function RootLayout() {
   return (
     // Tracks the keyboard frame by frame, for the keyboard-aware components
     <KeyboardProvider>
-      <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#111111" } }}>
+      {/* "auto": light text on the dark theme, dark text on the light one */}
+      <StatusBar style="auto" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.neutral[900] } }}>
         <Stack.Protected guard={!isAuthenticated}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
