@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { colorScheme } from 'nativewind'
+import { Platform } from 'react-native'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
@@ -30,7 +31,13 @@ interface ThemeStore {
  * (Not NativeWind's useColorScheme().setColorScheme: that one refuses unless
  * Tailwind's darkMode is 'class'. This lower-level call has no such check.)
  */
-const apply = (preference: ThemePreference) => colorScheme.set(preference)
+const apply = (preference: ThemePreference) => {
+  // Phones only. A Release build also loads the app in Node as a *web*
+  // bundle (expo-router's server export), where NativeWind refuses to set
+  // the scheme outside a browser and the build fails.
+  if (Platform.OS === 'web') return
+  colorScheme.set(preference)
+}
 
 /**
  * The light/dark choice. Kept on the device, not the account: it's a
