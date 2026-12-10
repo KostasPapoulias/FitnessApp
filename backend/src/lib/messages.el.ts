@@ -13,6 +13,11 @@ export const EL_MESSAGES: Record<string, string> = {
   'This lift has no start or receive options.': 'Αυτή η άρση δεν έχει επιλογές εκκίνησης ή υποδοχής.',
   'That start position does not apply to this lift.': 'Αυτή η θέση εκκίνησης δεν ισχύει για αυτή την άρση.',
   'That receive does not apply to this lift.': 'Αυτός ο τρόπος υποδοχής δεν ισχύει για αυτή την άρση.',
+  'A session can’t be logged in the future.': 'Δεν μπορείς να καταγράψεις προπόνηση στο μέλλον.',
+  'That date is too far back.': 'Αυτή η ημερομηνία είναι πολύ παλιά.',
+  'Too many lifts in one request.': 'Πάρα πολλές άρσεις σε ένα αίτημα.',
+  'A max can’t be dated in the future.': 'Ένα μέγιστο δεν μπορεί να έχει μελλοντική ημερομηνία.',
+  'Max not found.': 'Το μέγιστο δεν βρέθηκε.',
   'Made reps cannot be more than the reps.': 'Οι επιτυχημένες επαναλήψεις δεν μπορεί να είναι περισσότερες από τις επαναλήψεις.',
 
   // Registration and sign-in

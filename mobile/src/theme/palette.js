@@ -32,6 +32,13 @@ const palette = {
     // silhouette: fills the gaps between muscles. On dark the gaps already
     // blend into the page, so it is the page colour (no visible change)
     body: { outline: '#3A3A3A', noData: '#2A2A2A', silhouette: '#111111' },
+    // Weightlifting: how a lift felt (chips, chart dots), easy to max
+    feel: { easy: '#0F7A66', good: '#00D4AA', solid: '#B8D45A', hard: '#F5A524', max: '#F0524F' },
+    // Text on a filled feel chip
+    feelText: { easy: '#FFFFFF', good: '#111111', solid: '#111111', hard: '#111111', max: '#111111' },
+    // Reps by intensity: <70%, 70–79, 80–89, 90%+ (light to strong)
+    intensity: ['#1C3F38', '#1F6E5E', '#21A386', '#00D4AA'],
+    miss: '#F0524F',
   },
   light: {
     neutral: {
@@ -54,6 +61,10 @@ const palette = {
     // silhouette: the pale page showed through the gaps between muscles and
     // made the body look hollow; this fills them so it reads as one solid figure
     body: { outline: '#9AA1AC', noData: '#D4D8DE', silhouette: '#B7BDC7' },
+    feel: { easy: '#0F7A66', good: '#00D4AA', solid: '#B8D45A', hard: '#F5A524', max: '#F0524F' },
+    feelText: { easy: '#FFFFFF', good: '#111111', solid: '#111111', hard: '#111111', max: '#111111' },
+    intensity: ['#BFEDE2', '#6FD0B8', '#00A383', '#005C4A'],
+    miss: '#C93A37',
   },
 }
 

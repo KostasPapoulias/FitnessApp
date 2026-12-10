@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client'
 import prisma from '../lib/prisma'
 import { NOTIFICATION_TYPES } from './notification-preference.service'
 
@@ -30,12 +31,22 @@ export interface TemplateSetInput {
   distance?: number | null
   time?: number | null
   rounds?: number | null
+  /** Weightlifting: % of the lift's max when saved */
+  percent?: number | null
+}
+
+/** Weightlifting detail of a planned exercise */
+export interface TemplatePlan {
+  /** A complex, stored under its first lift */
+  complex?: { parts: { exerciseId: string; reps: number }[] }
+  restManual?: boolean
 }
 
 export interface TemplateExerciseInput {
   exerciseId: string
   notes?: string | null
   sets: TemplateSetInput[]
+  plan?: TemplatePlan | null
 }
 
 export interface TemplateInput {
@@ -64,6 +75,23 @@ const trim = (value: unknown, max: number): string | null => {
   return t ? t.slice(0, max) : null
 }
 
+/** Keep only a well-formed weightlifting plan: 2–4 complex parts, 1–5 reps each */
+const cleanPlan = (plan: unknown): TemplatePlan | null => {
+  if (!plan || typeof plan !== 'object') return null
+  const p = plan as TemplatePlan
+  const parts = Array.isArray(p.complex?.parts)
+    ? p.complex!.parts.slice(0, 4).map(part => ({
+        exerciseId: String(part?.exerciseId ?? ''),
+        reps: clamp(part?.reps, 1, 5) ?? 1,
+      }))
+    : null
+  const out: TemplatePlan = {
+    ...(parts && parts.length >= 2 ? { complex: { parts } } : {}),
+    ...(p.restManual === true ? { restManual: true } : {}),
+  }
+  return Object.keys(out).length > 0 ? out : null
+}
+
 /**
  * Validate an untrusted draft: exercise ids are checked against the catalogue
  * (models invent ids), numbers are clamped rather than rejected.
@@ -82,7 +110,11 @@ export const validateTemplateInput = async (
     throw new TemplateValidationError(`A workout can hold at most ${LIMITS.exercises} exercises.`)
   }
 
-  const ids = rawExercises.map(e => String(e?.exerciseId ?? ''))
+  // Plain exercises, plus every complex part, must exist
+  const ids = rawExercises.flatMap(e => [
+    String(e?.exerciseId ?? ''),
+    ...(Array.isArray(e?.plan?.complex?.parts) ? e.plan!.complex!.parts.map(p => String(p?.exerciseId ?? '')) : []),
+  ])
   const found = await prisma.exercise.findMany({
     where: { id: { in: ids } },
     select: { id: true },
@@ -109,12 +141,14 @@ export const validateTemplateInput = async (
         distance: clamp(set?.distance, 0, LIMITS.distanceM),
         time: clamp(set?.time, 0, LIMITS.timeSeconds),
         rounds: clamp(set?.rounds, 0, LIMITS.rounds),
+        percent: clamp(set?.percent, 1, 150),
       }))
 
     return {
       exerciseId: exercise.exerciseId,
       notes: trim(exercise.notes, LIMITS.notesLength),
       sets,
+      plan: cleanPlan(exercise.plan),
     }
   })
 
@@ -157,6 +191,9 @@ const serializeExercise = (exercise: {
   cardioTracking: string
   referenceCadenceRpm: number | null
   repUnit: string | null
+  liftBase: string | null
+  liftStyle: string | null
+  liftMeta: unknown
   muscleLinks: { muscleId: string; impactFactor: number; muscle: { name: string } }[]
   categoryLinks: { category: { name: string } }[]
   equipmentLinks: { equipment: { name: string } }[]
@@ -170,6 +207,10 @@ const serializeExercise = (exercise: {
   cardioTracking: exercise.cardioTracking,
   referenceCadenceRpm: exercise.referenceCadenceRpm,
   repUnit: exercise.repUnit,
+  // Weightlifting, so a loaded plan can rebuild its lifts and percentages
+  liftBase: exercise.liftBase,
+  liftStyle: exercise.liftStyle,
+  liftMeta: exercise.liftMeta,
   muscles: exercise.muscleLinks.map(ml => ({
     id: ml.muscleId,
     name: ml.muscle.name,
@@ -207,6 +248,7 @@ export const createTemplate = async (userId: string, input: TemplateInput) => {
           exerciseId: exercise.exerciseId,
           orderIndex: index,
           notes: exercise.notes,
+          plan: exercise.plan ? (exercise.plan as Prisma.InputJsonValue) : Prisma.DbNull,
           sets: {
             create: exercise.sets.map((set, setIndex) => ({
               setNumber: setIndex + 1,
@@ -259,6 +301,7 @@ export const updateTemplate = async (userId: string, id: string, input: Template
             exerciseId: exercise.exerciseId,
             orderIndex: index,
             notes: exercise.notes,
+            plan: exercise.plan ? (exercise.plan as Prisma.InputJsonValue) : Prisma.DbNull,
             sets: {
               create: exercise.sets.map((set, setIndex) => ({
                 setNumber: setIndex + 1,

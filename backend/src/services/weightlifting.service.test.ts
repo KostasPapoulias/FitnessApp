@@ -1,9 +1,11 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  Best, checkLiftOptions, computeBests, detectPrs, fillMaxes, isClassicVariant, knownMaxes,
-  LiftInfo, LiftSetRow, restForPercent, setClaims, variantKey,
+  Best, checkLiftOptions, comfortZone, computeBests, detectPrs, fillMaxes, isClassicVariant, knownMaxes,
+  estimatedDurationSeconds, expandComplexRow, expandRow, latestMaxes, LiftInfo, LiftSetRow, maxCandidates, MaxEntry,
+  maxProgression, missSummary, restForPercent, setClaims, variantKey,
 } from './weightlifting.service'
+import { logToWrites } from './weightlifting-records.service'
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n))
 const row = (over: Partial<LiftSetRow>): LiftSetRow => ({
@@ -173,4 +175,147 @@ test('rest by intensity', () => {
   assert.equal(restForPercent(80), 120)
   assert.equal(restForPercent(70), 90)
   assert.equal(restForPercent(null), 120)
+})
+
+describe('insights', () => {
+  const r = (over: Partial<LiftSetRow> & { missReason?: string | null }) => ({
+    ...row({}), missReason: null, ...over,
+  })
+
+  test('comfort zone: measured against the max at the time', () => {
+    const rows = [
+      // max 80 from the record: 72 is 90%
+      r({ setId: 'a', weight: 72, reps: 1, madeReps: 1, date: day(2) }),
+      r({ setId: 'b', weight: 72, reps: 1, madeReps: 1, date: day(2) }),
+      r({ setId: 'c', weight: 72, reps: 1, madeReps: 1, date: day(2) }),
+      r({ setId: 'd', weight: 78, reps: 1, madeReps: 0, date: day(3) }),
+      r({ setId: 'e', weight: 78, reps: 1, madeReps: 0, date: day(3) }),
+      r({ setId: 'f', weight: 78, reps: 1, madeReps: 1, date: day(3) }),
+    ]
+    const z = comfortZone('snatch', 'snatch', rows, [{ weight: 80, reps: 1, variant: 'floor|squat', achievedAt: null }])
+    const b90 = z.bands.find((b) => b.from === 90)!
+    assert.deepEqual([b90.attempts, b90.made], [3, 3])
+    const b95 = z.bands.find((b) => b.from === 95)!
+    assert.deepEqual([b95.attempts, b95.made], [3, 1])
+    assert.equal(z.comfortFrom, 90)
+  })
+
+  test('no max known: nothing to measure against', () => {
+    const z = comfortZone('snatch', 'snatch', [r({ weight: 60, madeReps: 0 })], [])
+    // The first set has no max before it; its miss sets none either
+    assert.equal(z.bands.reduce((n, b) => n + b.attempts, 0), 0)
+    assert.equal(z.comfortFrom, null)
+  })
+
+  test('misses by reason and lift; hesitating at a weight made before', () => {
+    const s = missSummary([
+      r({ exerciseId: 'snatch', weight: 75, madeReps: 1, date: day(1) }),
+      r({ exerciseId: 'snatch', weight: 75, madeReps: 0, missReason: 'hesitated', date: day(2) }),
+      r({ exerciseId: 'snatch', weight: 80, madeReps: 0, missReason: 'hesitated', date: day(3) }),
+      r({ exerciseId: 'clean', weight: 100, reps: 2, madeReps: 1, missReason: null, date: day(3) }),
+    ])
+    assert.equal(s.missedReps, 3)
+    assert.deepEqual(s.byReason, { hesitated: 2, unmarked: 1 })
+    assert.deepEqual(s.byLift, [{ exerciseId: 'snatch', missed: 2 }, { exerciseId: 'clean', missed: 1 }])
+    assert.equal(s.hesitatedAtKnownWeight, 1)
+  })
+})
+
+describe('logging after the fact', () => {
+  test('a row becomes its sets, misses at the end', () => {
+    assert.deepEqual(expandRow({ weight: 70, reps: 2, sets: 3, made: 5, receive: 'power' }).map((s) => s.madeReps), [2, 2, 1])
+    assert.deepEqual(expandRow({ weight: 80, reps: 1, sets: 3, made: 1, receive: null }).map((s) => s.madeReps), [1, 0, 0])
+    assert.deepEqual(expandRow({ weight: 60, reps: 3, sets: 2, made: 99, receive: null }).map((s) => s.madeReps), [3, 3])
+    assert.equal(expandRow({ weight: 60, reps: 3, sets: 2, made: 6, receive: 'squat' })[0].receive, 'squat')
+  })
+
+  test('an estimated length, never asked', () => {
+    assert.equal(estimatedDurationSeconds(12), 30 * 60)
+    assert.equal(estimatedDurationSeconds(1), 10 * 60)
+    assert.equal(estimatedDurationSeconds(500), 180 * 60)
+  })
+})
+
+describe('the lifting log', () => {
+  test('per-set marks: each set its own made reps, receive and miss reason', () => {
+    const sets = expandRow({
+      weight: 75, reps: 1, sets: 3,
+      marks: [{ made: 1 }, { made: 1, receive: 'power' }, { made: 0, miss: 'forward' }],
+    })
+    assert.deepEqual(sets.map((s) => s.madeReps), [1, 1, 0])
+    assert.deepEqual(sets.map((s) => s.receive), [null, 'power', null])
+    assert.deepEqual(sets.map((s) => s.missReason), [null, null, 'forward'])
+    // A reason on a made set is dropped; missing marks mean made
+    const two = expandRow({ weight: 60, reps: 2, sets: 2, marks: [{ made: 2, miss: 'behind' }] })
+    assert.deepEqual(two.map((s) => [s.madeReps, s.missReason]), [[2, null], [2, null]])
+  })
+
+  test('a complex: parts after the miss are not attempted', () => {
+    const parts = [{ reps: 1 }, { reps: 1 }, { reps: 1 }]
+    const out = expandComplexRow({
+      weight: 90, reps: 1, sets: 2,
+      marks: [{ made: 1 }, { made: 0, miss: 'press_out', missPart: 2 }],
+    }, parts)
+    // Clean and front squat both sets; the jerk made once, missed once
+    assert.deepEqual(out.map((p) => p.map((s) => s.madeReps)), [[1, 1], [1, 1], [1, 0]])
+    assert.equal(out[2][1].missReason, 'press_out')
+    // Missed on the clean: the front squat and jerk weren't tried
+    const early = expandComplexRow({ weight: 95, reps: 1, sets: 1, marks: [{ made: 0, missPart: 0 }] }, parts)
+    assert.deepEqual(early.map((p) => p.length), [1, 0, 0])
+    // 2 cleans + 1 jerk: part reps scale
+    const reps = expandComplexRow({ weight: 80, reps: 1, sets: 1 }, [{ reps: 2 }, { reps: 1 }])
+    assert.deepEqual(reps.map((p) => p[0].reps), [2, 1])
+  })
+
+  test('a complex card is stored as one exercise per part, sharing an id', () => {
+    const writes = logToWrites([
+      { exerciseId: 'snatch', feel: 'hard', maxKg: 90, rows: [{ weight: 70, reps: 1, sets: 2 }] },
+      { complex: { parts: [{ exerciseId: 'clean', reps: 1 }, { exerciseId: 'jerk', reps: 1 }] }, feel: 'solid', rows: [{ weight: 90, reps: 1, sets: 3 }] },
+    ], () => 'c1')
+    assert.deepEqual(writes.map((w) => [w.exerciseId, w.sets.length, w.feel, w.complex?.id ?? null]), [
+      ['snatch', 2, 'hard', null], ['clean', 3, 'solid', 'c1'], ['jerk', 3, 'solid', 'c1'],
+    ])
+  })
+})
+
+describe('dated maxes', () => {
+  const entry = (over: Partial<MaxEntry>): MaxEntry => ({
+    id: 'm', base: 'SNATCH', weight: 85, date: day(1), source: 'tested', createdAt: day(1), ...over,
+  })
+  const lifts = new Map<string, LiftInfo>([
+    ['snatch', { base: 'SNATCH', style: 'snatch', definesMax: true }],
+    ['power-snatch', { base: 'SNATCH', style: 'snatch', definesMax: false }],
+    ['cj', { base: 'CLEAN_AND_JERK', style: null, definesMax: true }],
+  ])
+
+  test('the newest entry is the max, even if lower (a re-test after a layoff)', () => {
+    const m = latestMaxes([entry({ id: 'a', weight: 90, date: day(1) }), entry({ id: 'b', weight: 86, date: day(5) })])
+    assert.equal(m.SNATCH!.weight, 86)
+    assert.equal(m.SNATCH!.source, 'tested')
+    assert.equal(m.SNATCH!.id, 'b')
+  })
+
+  test('history: entries when there are any, else each logged single that beat the last', () => {
+    const singles = [
+      row({ weight: 80, date: day(1) }), row({ weight: 78, date: day(2) }), row({ weight: 85, date: day(3) }),
+      row({ weight: 88, date: day(4), receive: 'power' }), row({ exerciseId: 'power-snatch', weight: 99, date: day(4) }),
+    ]
+    assert.deepEqual(maxProgression('SNATCH', [], [], singles, lifts).map((p) => p.weight), [80, 85])
+    assert.deepEqual(
+      maxProgression('SNATCH', [entry({ weight: 85, date: day(3) }), entry({ weight: 80, date: day(1) })], [], singles, lifts).map((p) => p.weight),
+      [80, 85],
+    )
+  })
+
+  test('a new max is offered only past a max the athlete set', () => {
+    const sets = [
+      { exerciseId: 'snatch', weight: 92, madeReps: 1, start: 'floor', receive: 'squat' },
+      { exerciseId: 'snatch', weight: 95, madeReps: 0, start: 'floor', receive: 'squat' },
+      { exerciseId: 'snatch', weight: 94, madeReps: 1, start: 'floor', receive: 'power' },
+      { exerciseId: 'cj', weight: 120, madeReps: 1, start: null, receive: null },
+    ]
+    const set = { SNATCH: { weight: 90, source: 'tested' as const, date: day(1) }, CLEAN: { weight: 118, source: 'tested' as const } }
+    assert.deepEqual(maxCandidates(sets, set, lifts).map((c) => [c.base, c.weight, c.previous]), [['SNATCH', 92, 90], ['CLEAN', 120, 118]])
+    assert.deepEqual(maxCandidates(sets, {}, lifts), [])
+  })
 })

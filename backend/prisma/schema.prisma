@@ -41,6 +41,8 @@ model User {
   passwordResets        PasswordResetToken[]
   favoriteExercises     FavoriteExercise[]
   liftRecords           LiftRecord[]
+  liftCues              LiftCue[]
+  liftMaxes             LiftMax[]
   weightliftingProfile  WeightliftingProfile?
 }
 
@@ -351,6 +353,7 @@ model Exercise {
   templateExercises   TemplateExercise[]
   favoritedBy         FavoriteExercise[]
   liftRecords         LiftRecord[]
+  liftCues            LiftCue[]
 
   @@unique([name])
 }
@@ -444,6 +447,14 @@ model WorkoutExercise {
   exercise   Exercise       @relation(fields: [exerciseId], references: [id])
   orderIndex Int
   notes      String?
+  /// Weightlifting: how the lift felt overall ('easy' | 'good' | 'solid' | 'hard' | 'max')
+  liftFeel    String?
+  /// Weightlifting: the max (kg) its percentages were read against when logged,
+  /// so a later max doesn't rewrite what an old session was "at"
+  liftMax     Float?
+  /// Weightlifting: this exercise was one part of a complex, logged as one card:
+  /// { id, parts: [{ exerciseId, reps }] } (the same on every part)
+  liftComplex Json?
   sets       WorkoutSet[]
 
   @@index([sessionId])
@@ -584,8 +595,40 @@ model LiftRecord {
   @@unique([userId, exerciseId, variant, reps])
 }
 
+/// The athlete's own reminder for a lift ("patient off the floor"), shown
+/// before heavy sets.
+model LiftCue {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  cue        String
+  updatedAt  DateTime @updatedAt
+
+  @@id([userId, exerciseId])
+}
+
 /// How long the athlete has done weightlifting. Separate from the general
 /// fitness level: a strong beginner still can't turn a squat into a clean.
+/// A max the athlete set for a base (SNATCH, CLEAN, …), dated. The latest one
+/// is the max percentages use; older ones are its history. Without any, the
+/// max comes from logged bests and records (see knownMaxes).
+model LiftMax {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// LiftBase: 'SNATCH' | 'CLEAN' | 'JERK' | 'CLEAN_AND_JERK' | 'FRONT_SQUAT' | 'BACK_SQUAT' | 'DEADLIFT'
+  base      String
+  weight    Float
+  /// The day it was lifted (past dates allowed)
+  date      DateTime
+  /// 'tested' (entered by hand) | 'logged' (confirmed from a logged session)
+  source    String
+  createdAt DateTime @default(now())
+
+  @@index([userId, base, date])
+}
+
 model WeightliftingProfile {
   userId     String   @id
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -782,6 +825,11 @@ model TemplateExercise {
   exercise   Exercise        @relation(fields: [exerciseId], references: [id])
   orderIndex Int
   notes      String?
+  /**
+   * Weightlifting: { complex?: { parts: [{ exerciseId, reps }] }, restManual? }.
+   * A complex is stored under its first lift's exerciseId.
+   */
+  plan       Json?
   sets       TemplateSet[]
 
   @@index([templateId])
@@ -806,6 +854,11 @@ model TemplateSet {
   distance           Float?
   time               Int?
   rounds             Float?
+  /**
+   * Weightlifting: the set's % of the lift's max when saved, so a plan
+   * reloaded later follows the current max instead of an old weight.
+   */
+  percent            Float?
 
   @@unique([templateExerciseId, setNumber])
 }

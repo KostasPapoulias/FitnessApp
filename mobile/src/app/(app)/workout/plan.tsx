@@ -1,9 +1,8 @@
-import { router, Stack } from 'expo-router'
+import { router } from 'expo-router'
 import { useEffect } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-controller'
 import { LightbulbIcon, ModalityIcon } from '../../../components/icons'
-import { LiftPlanCard } from '../../../components/workout/LiftPlanCard'
 import { useTabBarClearance } from '../../../components/workout/ContinueTray'
 import { NumberInput } from '../../../components/workout/NumberInput'
 import { StepButton } from '../../../components/workout/Stepper'
@@ -52,12 +51,8 @@ export default function PlanSets() {
     )
   }
 
-  // A weightlifting session is built, not just planned
-  const building = selected.some((se) => se.lift)
-
   return (
     <View className="flex-1 bg-dark-900">
-      {building && <Stack.Screen options={{ title: t('wl.planTitle') }} />}
       {/*
         KeyboardAwareScrollView scrolls the focused number above the keyboard.
         bottomOffset keeps it clear of the toolbar too.
@@ -77,31 +72,23 @@ export default function PlanSets() {
           <Stat value={`~${t('unit.minutes', { n: estimateMinutes(selected) })}`} label={t('plan.statDuration')} />
         </View>
 
-        {/* The strength tip (copy to remaining, last time's numbers); lifts have their own builder */}
-        {!building && (
-          <View className="mb-4 flex-row gap-2.5 rounded-card border border-brand-teal/25 bg-brand-teal/10 p-3.5">
-            <LightbulbIcon className="h-4 w-4 text-brand-teal" />
-            <Text className="flex-1 text-[12.5px] leading-relaxed text-dark-200">
-              {suggestionsLoading ? (
-                t('plan.checkingLast')
-              ) : (
-                <>
-                  {t('plan.tipBefore')} <Text className="text-brand-teal">{t('plan.tipLink')}</Text> {t('plan.tipAfter')}
-                </>
-              )}
-            </Text>
-          </View>
-        )}
+        <View className="mb-4 flex-row gap-2.5 rounded-card border border-brand-teal/25 bg-brand-teal/10 p-3.5">
+          <LightbulbIcon className="h-4 w-4 text-brand-teal" />
+          <Text className="flex-1 text-[12.5px] leading-relaxed text-dark-200">
+            {suggestionsLoading ? (
+              t('plan.checkingLast')
+            ) : (
+              <>
+                {t('plan.tipBefore')} <Text className="text-brand-teal">{t('plan.tipLink')}</Text> {t('plan.tipAfter')}
+              </>
+            )}
+          </Text>
+        </View>
 
         <View className="gap-4">
-          {/* Weightlifting lifts plan in % of a max; everything else in reps × kg × RPE */}
-          {selected.map((se, ei) =>
-            se.lift ? (
-              <LiftPlanCard key={se.exercise.id} se={se} ei={ei} />
-            ) : (
-              <ExerciseCard key={se.exercise.id} se={se} ei={ei} />
-            ),
-          )}
+          {selected.map((se, ei) => (
+            <ExerciseCard key={se.exercise.id} se={se} ei={ei} />
+          ))}
           <Pressable
             onPress={() => router.back()}
             className="items-center rounded-card border border-dashed border-dark-500 bg-dark-800 py-4 active:opacity-70"

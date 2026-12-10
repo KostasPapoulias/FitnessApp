@@ -5,6 +5,82 @@ Written Dec 2026 while building phase 1. The section **For the AI coach** is
 meant to be pasted into (or loaded by) the coach's system prompt when the AI is
 extended to weightlifting.
 
+## How a session is recorded (Dec 9 2026 redesign)
+
+Weightlifting is **logged after training, not run live and not pre-planned**.
+Real sessions change set by set (how the bar moves, how heavy it feels), so a
+plan built beforehand and followed on the phone didn't match how lifters train.
+The user's words: the main goal is to remember what was done (sets, reps,
+weight and attempts made or missed).
+
+- **The log** (`mobile wl-log`): per lift, rows of `weight × reps × sets`, how
+  it was received (power / squat / split…, lifts with options only) and reps
+  made. "Same again" copies the last row. The day defaults to today; yesterday
+  or another past day can be chosen. No duration is asked for: the server
+  estimates one (~2.5 min a set) for the load model.
+- **Draft**: kept on the phone (AsyncStorage) until saved; nothing reaches the
+  server before that.
+- **Saving**: one request, `POST /api/weightlifting/log`. The server creates the
+  session on its own date, expands rows into sets (made reps from the first set
+  on: 3 × 2 with 5 made → 2, 2, 1), then scores it like an edited past session
+  (`rescoreSession` + `recomputeUserFatigue` + `recomputeStrengthEstimates`), so
+  fatigue lands on the day it happened. It answers with the bests beaten,
+  compared with everything logged before.
+- **Briefing** (`wl-brief`): per lift, best and last logged session, both dated,
+  with a warning when the last log is over 14 days old (the app only knows what
+  was logged). A PR target only for lifts that are maxed (`meta.max`).
+- **Warm-up**: a read-only reference behind a floating button, which the
+  athlete can hide.
+- **No weight prescriptions**: the % builder, presets and the per-lift `pct`
+  ranges were removed. (Typing `80%x2x3` in the Dec 10 log is the athlete
+  writing down what they did, read against the same family's max only.) They applied a % of a *different* lift's max (a good
+  morning at 80 % of the back squat = 100 kg for reps), which is dangerous. Any
+  future prescription (coach programs, AI) must be based on the lift's own
+  logged history, never on another lift's max.
+
+## The lifting log redesign (Dec 10 2026)
+
+From the athlete's Claude Design export ("SomaTrack Lifting Log"), adapted to
+native parts (stack headers, a form-sheet, the system keyboard with a bar on
+top) rather than copied pixel for pixel.
+
+- **Log cards**: one per lift or complex. Rows are typed: `110x3x3`,
+  `75` (a single), or `80%x2x3` (kg worked out from the card's max: 2.5 kg
+  plates, 1 kg from 90%). The same weight × reps as the last row adds sets to
+  it, so logging set by set builds `75 × 1 × 3`. Each set has a mark: made,
+  or missed with a reason; reps made for multi-rep sets; "caught in power"
+  for snatches and cleans, the receive for jerks; for complexes, which part
+  failed (the parts after it weren't attempted and get no set). "Copy last
+  time" repeats the last session's rows. Feel per lift: easy / good / solid /
+  hard / max.
+- **Session**: RPE (suggested from the hardest feel; stored on every set, so
+  the load model uses it), bodyweight (a WEIGHT biometric on that day), note.
+  Still **no duration** (the athlete's decision): it's estimated.
+- **Which max a % uses: same family only** (the athlete's rule). Snatch
+  variants, pulls and overhead work → Snatch; clean variants → Clean; jerks →
+  Jerk; squats → their squat; a complex → its weakest part (C&J when it holds
+  a clean and a jerk), switchable on the card. Presses and hinges (push
+  press, RDL, good morning) use only their own best single, never another
+  lift's max. `pctRef` / `complexBases` in mobile `lib/weightlifting.ts`.
+- **Dated maxes** (`LiftMax`): set on the Maxes screen (Tested) or confirmed
+  after a session (Logged), past dates allowed. The newest is the max; older
+  ones are its history. Without any, the max is read from bests as before.
+  A made classic single above a max the athlete set doesn't move it by
+  itself: the saved screen asks "New snatch max?". Each logged lift stores the
+  max its % was read against (`WorkoutExercise.liftMax`), so old sessions keep
+  their %.
+- **Stored per lift**: `WorkoutExercise.liftFeel`, `liftMax`, `liftComplex`
+  (`{ id, parts }`, the same on each part of a complex).
+- **Screens**: home (maxes, this week, lifts with trend, recent sessions),
+  log, set sheet, add lift (families, % base, best), build complex, saved,
+  lift detail (sets chart vs max in kg or %, reps by intensity per week, make
+  rate ≥ 85%, feel trend at 80–89%, bests by receive, history), maxes &
+  ratios.
+- **API**: `POST /log` takes `marks`, complexes, `feel`, `maxKg`, `rpe`,
+  `bodyweight`, `note` (older apps' `made` per row still works) and answers
+  with `maxCandidates`; `GET /overview` (180 days of sessions);
+  `POST /maxes`, `DELETE /maxes/:id`; the summary adds `maxHistory`.
+
 ## What exists
 
 - **Modality "Weightlifting"**, separate from Strength. The athlete picks lifts,
@@ -57,7 +133,36 @@ extended to weightlifting.
 - **Records**: hand-entered bests are `LiftRecord`s; bests from logged sets
   are computed from `SetLift`, never stored. A PR is a heavier made weight for
   the same lift, received the same way, at the same rep count.
+- **Warm-ups** (`mobile/src/lib/warmup.ts`): generated for the day's lifts
+  (general and mobility, the Burgener sequence and overhead squats for the
+  snatch, clean drills, jerk drills, squat and pull prep), or the athlete's
+  own (saved on the phone). A checklist before the first lift; ramp sets
+  (bar, then ~40 / 55 / 70 / 85% of the first work set) ticked on each lift's
+  first set. Not logged as sets.
+- **Complexes** (`lib/complex.ts`): several lifts as one set at one weight;
+  the % refers to the weakest part; each part is logged as its own lift, so
+  PRs, history and fatigue count it. Made / missed per part.
+- **Last time**: each lift's previous session, and today's suggestion (up a
+  step when all made, repeat at ≥ 80% made, back off ~5% below that).
+- **Volume hint**: reps per zone against Prilepin's table, on the plan card.
+- **Plans**: a built workout saved as a template, each set with the % it was
+  built from (`TemplateSet.percent`) and complexes in `TemplateExercise.plan`;
+  loading follows the current max.
+- **Insights**: technique vs strength from known maxes only (snatch / C&J,
+  C&J / front squat, clean / back squat, front / back squat, jerk / clean,
+  power / full), the comfort zone per competition lift (make rate per band of
+  the max at the time, last 120 days), and misses by reason and lift,
+  including hesitation at weights made before.
+- **Cues**: one reminder per lift (`LiftCue`), shown on sets from 80%.
+- **Mock meet** (`lib/meet.ts`): three snatch and three C&J attempts planned
+  from the max (≈ 91 / 96 / 100% of the third), the clock (1:00 called, 2:00
+  following yourself), +1 kg after a good lift, a break between the lifts,
+  results and total; every attempt logged as a single.
 - **API**: `GET /api/weightlifting/summary`, `PUT /api/weightlifting/profile`,
+  `GET /api/weightlifting/recent?ids=`, `GET /api/weightlifting/insights`,
+  `GET /api/weightlifting/overview`, `POST /api/weightlifting/maxes`,
+  `DELETE /api/weightlifting/maxes/:id`,
+  `PUT /api/weightlifting/lifts/:id/cue`,
   `GET /api/weightlifting/lifts/:exerciseId/history`, and
   `GET /api/exercises?lifts=true`.
 
@@ -119,17 +224,13 @@ weights familiar, one cue per lift, low-stakes mock meets.
 
 ## Phases
 
-1. **Core and building (done)**: library, records and experience, % builder,
-   presets, PR attempt, receive and miss reason per set, guide rest, history.
-2. **Next**: warm-ups (general, barbell drills like the Burgener warm-up, and
-   ramps to the first work set; generated per lift or your own), complexes
-   (clean + front squat + jerk as one set), "last time" suggestions (+2.5 kg
-   after an all-made session at the same %), the technique estimate from the
-   ratios, a Prilepin volume hint, saving a built workout as a plan.
-3. **Mental side**: comfort zone (heaviest % with ≥ 80% make rate), miss
-   patterns from the reasons already logged, a cue per lift, mock meet mode
-   (three attempts, competition clock).
-4. **Coach**: a coach's program; the AI coach (below).
+1. **Done**: library, records and experience, the after-training log (draft,
+   past dates, receive and made per row), briefing, warm-up reference, history,
+   technique estimate, comfort zone, miss patterns, cues, mock meet.
+   **Removed** (Dec 9): live lifting workout, % builder, presets, PR attempt,
+   guide rest, complexes, last-time suggestions, Prilepin hint, saved plans.
+   Sections below that describe those are kept as background knowledge only.
+2. **Next**: a coach's program; the AI coach (below) using all of the above.
 
 ## For the AI coach
 
@@ -165,6 +266,10 @@ weights familiar, one cue per lift, low-stakes mock meets.
 
 ## Sources
 
+- [How Do You Warm Up For A Weightlifting Exercise? — Catalyst Athletics](https://www.catalystathletics.com/article/2102/How-Do-You-Warm-Up-For-A-Weightlifting-Exercise/) (ramp ladders)
+- [Complete Olympic Weightlifting Warmup — Catalyst Athletics](https://catalystathletics.com/video/1527/Complete-Olympic-Weightlifting-Warmup/)
+- [Competition flow — IWF](https://iwf.net/weightlifting_/competition-flow/) (1 / 2 minute clock, declaring in 30 s)
+- [How Do You Choose Openers & Attempts — Catalyst Athletics](https://catalystathletics.com/article/2026/How-Do-You-Choose-Openers-Attempts-for-Weightlifting-Compet/)
 - [Exercise Library — Catalyst Athletics](https://www.catalystathletics.com/exercises/) (the lift families and variations)
 - [Drop Snatch](https://www.catalystathletics.com/exercise/312/Drop-Snatch/), [Pressing Snatch Balance](https://www.catalystathletics.com/exercise/81/Pressing-Snatch-Balance/), [Muscle Snatch](https://www.catalystathletics.com/exercise/96/Muscle-Snatch/), [Snatch Deadlift](https://www.catalystathletics.com/exercise/187/Snatch-Deadlift/) — Catalyst Athletics
 - [All Hang Positions — Catalyst Athletics](https://catalystathletics.com/article/1917/All-Hang-Positions-Great-Small/)

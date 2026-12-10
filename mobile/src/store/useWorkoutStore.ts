@@ -9,7 +9,6 @@ import {
 import {
   buildSetPayload, CompletedSet, defaultSetsFor, firstLiveFrom, nextPosition, PlannedSet,
 } from '../lib/workout'
-import { LiftChoice, liftName, Receive, Start, variantKey } from '../lib/weightlifting'
 import { FinishResult, PlanSuggestion, workoutService } from '../services/workout.service'
 import { Exercise } from '../types'
 
@@ -47,23 +46,6 @@ export interface SelectedExercise {
   edited?: boolean
   /** Why the suggested numbers are what they are (shown on Plan Sets) */
   suggestion?: Omit<PlanSuggestion, 'exerciseId' | 'sets'>
-  /** Weightlifting lifts: the chosen variant and the max its % refers to */
-  lift?: LiftChoice
-  /** The athlete set the rest by hand; otherwise lifts rest by intensity */
-  restManual?: boolean
-}
-
-/** A best beaten in this session, for the PR moment and the Finish screen. */
-export interface SessionPr {
-  exerciseId: string
-  exerciseName: string
-  liftStyle: string | null
-  start: string | null
-  receive: string | null
-  reps: number
-  weight: number
-  /** The best it beat; null for a first record */
-  previous: number | null
 }
 
 /** A running rest. Seconds would drift; a deadline doesn't. */
@@ -94,21 +76,11 @@ interface WorkoutState {
   logError: LogError | null
   /** Sets saved on the phone, waiting for a connection */
   queuedSetCount: number
-  /** Every PR of this session, one per lift / variant / rep count */
-  sessionPrs: SessionPr[]
-  /** The PRs of the set just logged, for the celebration; cleared once shown */
-  lastPrs: SessionPr[]
 }
 
 interface WorkoutActions {
   // ── planning ──
   addExercise: (exercise: Exercise) => void
-  /** Add a weightlifting lift with its variant and opening sets */
-  addLift: (exercise: Exercise, lift: LiftChoice, sets: PlannedSet[]) => void
-  setLiftVariant: (exIdx: number, start: Start | null, receive: Receive | null) => void
-  /** Replace an exercise's sets in one go (a preset or the % builder) */
-  replaceSets: (exIdx: number, sets: PlannedSet[]) => void
-  clearLastPrs: () => void
   removeExercise: (exerciseId: string) => void
   removeExerciseAt: (exIdx: number) => void
   updateSet: (exIdx: number, setIdx: number, patch: Partial<PlannedSet>) => void
@@ -157,8 +129,6 @@ const INITIAL: WorkoutState = {
   startError: false,
   logError: null,
   queuedSetCount: 0,
-  sessionPrs: [],
-  lastPrs: [],
 }
 
 // Guards against two overlapping calls (a double tap, a remount). Module
@@ -183,7 +153,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
         if (!next) return null
         return t('rest.nextLabel', {
           n: next.setIdx + 1,
-          name: liftName(selectedExercises[next.exIdx].exercise),
+          name: selectedExercises[next.exIdx].exercise.name,
         })
       }
 
@@ -201,33 +171,6 @@ export const useWorkoutStore = create<WorkoutStore>()(
             ],
           }))
         },
-
-        addLift: (exercise, lift, sets) => {
-          if (get().selectedExercises.some((se) => se.exercise.id === exercise.id)) return
-          set((s) => ({
-            selectedExercises: [
-              ...s.selectedExercises,
-              // `edited`: history-based strength suggestions never replace a lift's % plan
-              { exercise, sets, lift, edited: true },
-            ],
-          }))
-        },
-
-        setLiftVariant: (exIdx, start, receive) =>
-          set((s) => ({
-            selectedExercises: mapAt(s.selectedExercises, exIdx, (se) =>
-              se.lift ? { ...se, lift: { ...se.lift, start, receive } } : se,
-            ),
-          })),
-
-        clearLastPrs: () => set({ lastPrs: [] }),
-
-        replaceSets: (exIdx, sets) =>
-          set((s) => ({
-            selectedExercises: mapAt(s.selectedExercises, exIdx, (se) =>
-              sets.length > 0 ? { ...se, edited: true, sets } : se,
-            ),
-          })),
 
         removeExercise: (exerciseId) =>
           set((s) => ({
@@ -250,13 +193,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
             selectedExercises: mapAt(s.selectedExercises, exIdx, (se) => ({
               ...se,
               edited: true,
-              sets: se.sets.map((st, j) => {
-                if (j !== setIdx) return st
-                const next = { ...st, ...patch }
-                // Made reps can never exceed the reps (fewer reps drags it down)
-                if (next.made != null) next.made = Math.max(0, Math.min(next.made, next.reps))
-                return next
-              }),
+              sets: se.sets.map((st, j) => (j === setIdx ? { ...st, ...patch } : st)),
             })),
           })),
 
@@ -296,16 +233,14 @@ export const useWorkoutStore = create<WorkoutStore>()(
           set((s) => ({
             selectedExercises: mapAt(s.selectedExercises, exIdx, (se) => ({
               ...se,
-              restManual: true,
               sets: se.sets.map((st) => ({ ...st, restSeconds: Math.min(600, Math.max(0, restSeconds)) })),
             })),
           })),
 
         loadSuggestions: async () => {
           // Only strength and calisthenics have reps × load to progress
-          // Squats picked as part of weightlifting keep their % plan (`lift` set)
           const eligible = get().selectedExercises.filter(
-            (se) => !se.lift && (se.exercise.modality === 'Strength' || se.exercise.modality === 'Calisthenics'),
+            (se) => se.exercise.modality === 'Strength' || se.exercise.modality === 'Calisthenics',
           )
           if (eligible.length === 0) return
 
@@ -352,8 +287,6 @@ export const useWorkoutStore = create<WorkoutStore>()(
                 currentSetIndex: 0,
                 completedSets: [],
                 rest: null,
-                sessionPrs: [],
-                lastPrs: [],
               })
 
               const pending = get()
@@ -425,33 +358,9 @@ export const useWorkoutStore = create<WorkoutStore>()(
             }
           }
 
-          const payload = buildSetPayload(se.exercise.modality, workoutExerciseId, setIdx, plan, se.lift)
+          const payload = buildSetPayload(se.exercise.modality, workoutExerciseId, setIdx, plan)
           try {
-            const { prs } = await workoutService.logSet(sessionId, payload)
-            if (prs.length > 0) {
-              const found: SessionPr[] = prs.map((pr) => ({
-                exerciseId: se.exercise.id,
-                exerciseName: liftName(se.exercise),
-                liftStyle: se.exercise.liftStyle ?? null,
-                start: se.lift?.start ?? null,
-                // As received: a PR caught in power belongs to the power variant
-                receive: se.lift?.receive ? (plan.receive ?? se.lift.receive) : null,
-                reps: pr.reps,
-                weight: pr.weight,
-                previous: pr.previous,
-              }))
-              const key = (p: SessionPr) => `${p.exerciseId}#${variantKey(p.start, p.receive)}#${p.reps}`
-              set((s) => {
-                // One entry per lift / variant / rep count: a heavier PR replaces an earlier one
-                const merged = new Map(s.sessionPrs.map((p) => [key(p), p]))
-                for (const p of found) {
-                  const earlier = merged.get(key(p))
-                  // Keep the best it beat at the start of the session
-                  merged.set(key(p), earlier ? { ...p, previous: earlier.previous } : p)
-                }
-                return { sessionPrs: [...merged.values()], lastPrs: found }
-              })
-            }
+            await workoutService.logSet(sessionId, payload)
           } catch (err) {
             // A 4xx would fail forever: tell the athlete. No answer: keep it on the phone.
             if (!isRetriableFailure(err)) {
@@ -594,7 +503,6 @@ export const useWorkoutStore = create<WorkoutStore>()(
       storage: createJSONStorage(() => AsyncStorage),
       // Only what's needed to resume. Errors and loading flags start fresh.
       partialize: (s) => ({
-        sessionPrs: s.sessionPrs,
         selectedExercises: s.selectedExercises,
         sessionId: s.sessionId,
         sessionStartedAt: s.sessionStartedAt,

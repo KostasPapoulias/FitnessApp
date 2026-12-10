@@ -6,13 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AlertTriangleIcon, WifiOffIcon } from '../../../components/icons'
 import { useTabBarClearance } from '../../../components/workout/ContinueTray'
 import { NumberInput } from '../../../components/workout/NumberInput'
-import { LiftSetCard, PrBanner } from '../../../components/workout/LiftSetCard'
 import { RestTimer } from '../../../components/workout/RestTimer'
 import { StepButton } from '../../../components/workout/Stepper'
 import { useNow } from '../../../hooks/useNow'
 import { MessageKey, useT } from '../../../i18n'
 import { hapticRestComplete, hapticSetLogged, prepareRestAlerts } from '../../../lib/restAlert'
-import { liftName, percentOf, restForPercent } from '../../../lib/weightlifting'
 import {
   BOUNDS, clamp, firstLiveFrom, fmtTime, isFinalSet, isSetDone, nextLoad, nextPosition, rpeColor, rpeTint,
 } from '../../../lib/workout'
@@ -115,16 +113,9 @@ export default function ActiveWorkout() {
       // Decide before awaiting: the position can move meanwhile
       const s = useWorkoutStore.getState()
       const final = isFinalSet(s.selectedExercises, s.currentExerciseIndex, s.currentSetIndex)
-      const se = s.selectedExercises[s.currentExerciseIndex]
-      const done = se?.sets[s.currentSetIndex]
-      // Lifts rest by intensity (heavier = longer) unless the rest was set by hand
-      const restSeconds = se?.lift && !se.restManual && done
-        ? restForPercent(percentOf(done.weight, se.lift.max?.weight))
-        : done?.restSeconds ?? 90
+      const restSeconds = s.selectedExercises[s.currentExerciseIndex]?.sets[s.currentSetIndex]?.restSeconds ?? 90
       if (!(await s.completeSet())) return
-      // A PR gets the bigger buzz
-      const pr = useWorkoutStore.getState().lastPrs.length > 0
-      if (haptic) void (pr ? hapticRestComplete() : hapticSetLogged())
+      if (haptic) void hapticSetLogged()
       if (final) goFinish()
       else if (restSeconds > 0) s.startRest(restSeconds)
       else s.advance()
@@ -140,26 +131,17 @@ export default function ActiveWorkout() {
   // ── rest ──
   if (resting && current && plan) {
     return (
-      <View className="flex-1">
-        <RestTimer
-          loggedLine={
-            current.lift
-              ? t('wl.setLogged', { n: setIdx + 1, kg: plan.weight, reps: plan.reps, made: plan.made ?? plan.reps })
-              : t('rest.setLogged', { n: setIdx + 1, reps: plan.reps, kg: plan.weight, rpe: plan.rpe })
-          }
-          workoutTime={fmtTime(elapsed)}
-          // Lifts rest as a guide (count up, you decide); strength counts down
-          mode={current.lift ? 'guide' : 'countdown'}
-          onDone={() => {
-            if (haptic) void hapticRestComplete()
-            if (!useWorkoutStore.getState().advance()) goFinish()
-          }}
-          onSkip={() => {
-            if (!useWorkoutStore.getState().advance()) goFinish()
-          }}
-        />
-        <PrBanner />
-      </View>
+      <RestTimer
+        loggedLine={t('rest.setLogged', { n: setIdx + 1, reps: plan.reps, kg: plan.weight, rpe: plan.rpe })}
+        workoutTime={fmtTime(elapsed)}
+        onDone={() => {
+          if (haptic) void hapticRestComplete()
+          if (!useWorkoutStore.getState().advance()) goFinish()
+        }}
+        onSkip={() => {
+          if (!useWorkoutStore.getState().advance()) goFinish()
+        }}
+      />
     )
   }
 
@@ -233,13 +215,11 @@ export default function ActiveWorkout() {
           const n = current.sets[next.setIdx]
           return {
             title: t('live.nextSetTitle', { n: next.setIdx + 1 }),
-            detail: current.lift
-              ? t('wl.nextSetDetail', { kg: n.weight, reps: n.reps })
-              : t('live.nextSetDetail', { kg: n.weight, reps: n.reps, rpe: n.rpe }),
+            detail: t('live.nextSetDetail', { kg: n.weight, reps: n.reps, rpe: n.rpe }),
           }
         })()
       : {
-          title: liftName(selected[next.exIdx].exercise),
+          title: selected[next.exIdx].exercise.name,
           detail: t('live.nextExerciseDetail', { sets: selected[next.exIdx].sets.length }),
         }
 
@@ -276,7 +256,7 @@ export default function ActiveWorkout() {
           </View>
         </View>
 
-        <Text numberOfLines={2} className="mt-4 text-[22px] font-extrabold text-dark-100">{liftName(ex)}</Text>
+        <Text numberOfLines={2} className="mt-4 text-[22px] font-extrabold text-dark-100">{ex.name}</Text>
         <Text numberOfLines={1} className="mt-0.5 text-[12.5px] text-dark-300">
           {ex.muscles.map((m) => m.name).join(' · ')}
         </Text>
@@ -300,11 +280,7 @@ export default function ActiveWorkout() {
         </View>
 
         {/* key: a new set gets a fresh card, so its quick chips re-anchor */}
-        {current.lift ? (
-          <LiftSetCard exIdx={exIdx} setIdx={setIdx} />
-        ) : (
-          <SetCard key={`${exIdx}:${setIdx}`} exIdx={exIdx} setIdx={setIdx} />
-        )}
+        <SetCard key={`${exIdx}:${setIdx}`} exIdx={exIdx} setIdx={setIdx} />
 
         <Pressable
           onPress={setDone}
@@ -329,7 +305,6 @@ export default function ActiveWorkout() {
       </KeyboardAwareScrollView>
 
       <StatusToast />
-      <PrBanner />
       <KeyboardToolbar doneText={t('common.done')} showArrows={false} />
     </View>
   )

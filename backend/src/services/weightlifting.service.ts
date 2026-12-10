@@ -173,10 +173,16 @@ export const detectPrs = (set: LiftSetRow, others: Best[]): PrResult[] => {
 
 export interface Max {
   weight: number
-  /** record / logged: known. estimate: derived from another max (see `from`). */
-  source: 'record' | 'logged' | 'estimate'
+  /**
+   * tested: a max the athlete entered (Maxes screen). record / logged: known
+   * from setup records and logged sets. estimate: derived from another max
+   * (see `from`).
+   */
+  source: 'tested' | 'record' | 'logged' | 'estimate'
   from?: LiftBase
   date?: Date | null
+  /** A dated max the athlete set (LiftMax), so it can be removed */
+  id?: string
 }
 
 /**
@@ -296,4 +302,309 @@ export const restForPercent = (percent: number | null): number => {
   if (percent >= 85) return 180
   if (percent >= 75) return 120
   return 90
+}
+
+// ── insights: comfort zone and misses ────────────────────────────────────
+
+/** Intensity bands for the comfort zone, as % of the max at the time */
+export const BANDS: [number, number][] = [[0, 70], [70, 80], [80, 85], [85, 90], [90, 95], [95, 100], [100, 999]]
+
+export interface ComfortBand { from: number; to: number; attempts: number; made: number }
+export interface ComfortZone {
+  exerciseId: string
+  bands: ComfortBand[]
+  /** Lower bound of the heaviest band with ≥ 80% made over ≥ 3 attempts (70+), or null */
+  comfortFrom: number | null
+}
+
+/**
+ * Make rate per intensity band for a lift that defines a max. Each set is
+ * measured against the best classic single known BEFORE it (records count as
+ * older than everything logged when undated), so an old 70% isn't judged
+ * against today's max.
+ */
+export const comfortZone = (
+  exerciseId: string,
+  style: string | null,
+  rows: LiftSetRow[],
+  records: { weight: number; reps: number; variant: string; achievedAt: Date | null }[],
+): ComfortZone => {
+  const bands: ComfortBand[] = BANDS.map(([from, to]) => ({ from, to, attempts: 0, made: 0 }))
+  const classicSingles = (r: { reps: number; variant: string }) => {
+    const [start, receive] = r.variant ? r.variant.split('|') : [null, null]
+    return r.reps === 1 && isClassicVariant(style, start || null, receive || null)
+  }
+  let best = Math.max(0, ...records.filter((r) => !r.achievedAt && classicSingles(r)).map((r) => r.weight))
+  const dated = records.filter((r) => r.achievedAt && classicSingles(r))
+  for (const row of [...rows].sort((a, b) => a.date.getTime() - b.date.getTime())) {
+    for (const r of dated) if (r.achievedAt! <= row.date) best = Math.max(best, r.weight)
+    if (best > 0) {
+      const pct = (row.weight / best) * 100
+      const band = bands.find((b) => pct >= b.from && pct < b.to)!
+      band.attempts += row.reps
+      band.made += row.madeReps
+    }
+    // This set's classic makes raise the max for the sets after it
+    if (row.madeReps > 0 && isClassicVariant(style, row.start, row.receive)) best = Math.max(best, row.weight)
+  }
+  const comfort = [...bands].reverse().find((b) => b.from >= 70 && b.attempts >= 3 && b.made / b.attempts >= 0.8)
+  return { exerciseId, bands, comfortFrom: comfort?.from ?? null }
+}
+
+export interface MissSummary {
+  /** Missed reps in the window */
+  missedReps: number
+  /** Missed sets by reason ('unmarked' when none was given) */
+  byReason: Record<string, number>
+  /** Missed sets per lift */
+  byLift: { exerciseId: string; missed: number }[]
+  /** "Hesitated" misses at a weight that lift had already been made with */
+  hesitatedAtKnownWeight: number
+}
+
+/** Where and why lifts are missed */
+export const missSummary = (rows: (LiftSetRow & { missReason: string | null })[]): MissSummary => {
+  const byReason: Record<string, number> = {}
+  const byLift = new Map<string, number>()
+  let missedReps = 0
+  let hesitatedAtKnownWeight = 0
+  const madeBefore = new Map<string, number>()
+  for (const row of [...rows].sort((a, b) => a.date.getTime() - b.date.getTime())) {
+    if (row.madeReps < row.reps) {
+      missedReps += row.reps - row.madeReps
+      const reason = row.missReason ?? 'unmarked'
+      byReason[reason] = (byReason[reason] ?? 0) + 1
+      byLift.set(row.exerciseId, (byLift.get(row.exerciseId) ?? 0) + 1)
+      if (row.missReason === 'hesitated' && (madeBefore.get(row.exerciseId) ?? 0) >= row.weight) hesitatedAtKnownWeight++
+    }
+    if (row.madeReps > 0) madeBefore.set(row.exerciseId, Math.max(madeBefore.get(row.exerciseId) ?? 0, row.weight))
+  }
+  return {
+    missedReps,
+    byReason,
+    byLift: [...byLift.entries()].map(([exerciseId, missed]) => ({ exerciseId, missed })).sort((a, b) => b.missed - a.missed),
+    hesitatedAtKnownWeight,
+  }
+}
+
+// ── logging a session after the fact ─────────────────────────────────────
+
+/** How a lift felt, easiest to hardest */
+export const FEELS = ['easy', 'good', 'solid', 'hard', 'max'] as const
+export type Feel = typeof FEELS[number]
+
+/** Where a dated max came from: entered by hand, or confirmed from a logged session */
+export const MAX_SOURCES = ['tested', 'logged'] as const
+
+/**
+ * One set of a row, as the athlete marked it: reps made (all, by default),
+ * how it was received, why it was missed, and for a complex which part failed.
+ */
+export interface SetMark {
+  made: number
+  receive?: string | null
+  miss?: string | null
+  /** Complexes: index of the part that was missed (the parts after it weren't attempted) */
+  missPart?: number | null
+}
+
+/** One logged row: "70 kg × 2 reps × 3 sets", per-set marks or a total made */
+export interface LogRow {
+  weight: number
+  reps: number
+  sets: number
+  /** Reps made out of reps × sets, when there are no per-set marks (older apps) */
+  made?: number
+  receive?: string | null
+  marks?: SetMark[]
+}
+
+export interface ExpandedSet {
+  reps: number
+  weight: number
+  madeReps: number
+  receive: string | null
+  missReason: string | null
+}
+
+/**
+ * A row as the sets the database stores. With per-set marks, each set takes
+ * its own; without them, made reps are spread from the first set on (a missed
+ * rep is usually at the end of a heavy run): 3 × 2 with 5 made → 2, 2, 1.
+ */
+export const expandRow = (row: LogRow): ExpandedSet[] => {
+  if (row.marks && row.marks.length > 0) {
+    return Array.from({ length: row.sets }, (_, i) => {
+      const mark = row.marks![i] ?? { made: row.reps }
+      const madeReps = Math.max(0, Math.min(row.reps, mark.made))
+      return {
+        reps: row.reps,
+        weight: row.weight,
+        madeReps,
+        receive: mark.receive ?? row.receive ?? null,
+        missReason: madeReps < row.reps ? (mark.miss ?? null) : null,
+      }
+    })
+  }
+  let left = Math.max(0, Math.min(row.made ?? row.reps * row.sets, row.reps * row.sets))
+  return Array.from({ length: row.sets }, () => {
+    const madeReps = Math.min(row.reps, left)
+    left -= madeReps
+    return { reps: row.reps, weight: row.weight, madeReps, receive: row.receive ?? null, missReason: null }
+  })
+}
+
+/**
+ * A complex row (clean + front squat + jerk at one weight) as each part's sets.
+ * `row.reps` is how many complexes per set (usually 1); a part's reps are its
+ * own count times that. A set that failed: the parts before the missed one
+ * were made, the missed part made nothing, and the parts after it weren't
+ * attempted, so they get no set at all (an untried jerk isn't a missed jerk).
+ */
+export const expandComplexRow = (
+  row: LogRow,
+  parts: { reps: number }[],
+): ExpandedSet[][] => {
+  const out: ExpandedSet[][] = parts.map(() => [])
+  for (let i = 0; i < row.sets; i++) {
+    const mark = row.marks?.[i] ?? { made: row.reps }
+    const failed = mark.made < row.reps
+    const missedAt = failed ? Math.max(0, Math.min(parts.length - 1, mark.missPart ?? parts.length - 1)) : parts.length
+    parts.forEach((part, p) => {
+      if (p > missedAt) return
+      const reps = part.reps * row.reps
+      // The missed part made the complexes that were completed before the miss
+      const madeReps = p < missedAt ? reps : part.reps * Math.max(0, Math.min(row.reps, mark.made))
+      out[p].push({
+        reps,
+        weight: row.weight,
+        madeReps,
+        receive: p === missedAt ? (mark.receive ?? null) : null,
+        missReason: p === missedAt && madeReps < reps ? (mark.miss ?? null) : null,
+      })
+    })
+  }
+  return out
+}
+
+/**
+ * The session's length isn't asked for (it's logged afterwards); the load
+ * model still needs one, so it's estimated: ~2.5 minutes a set, 10–180 min.
+ */
+export const estimatedDurationSeconds = (totalSets: number): number =>
+  Math.min(180, Math.max(10, Math.round(totalSets * 2.5))) * 60
+
+// ── dated maxes ──────────────────────────────────────────────────────────
+
+/** A max the athlete set by hand or confirmed, as stored */
+export interface MaxEntry {
+  id: string
+  base: string
+  weight: number
+  date: Date
+  source: string
+  createdAt: Date
+}
+
+/** The newest entry per base: the max percentages use. Same day: the one entered last. */
+export const latestMaxes = (entries: MaxEntry[]): Partial<Record<LiftBase, Max>> => {
+  const out: Partial<Record<LiftBase, Max & { at: number; created: number }>> = {}
+  for (const e of entries) {
+    const cur = out[e.base as LiftBase]
+    const at = e.date.getTime()
+    const created = e.createdAt.getTime()
+    if (!cur || at > cur.at || (at === cur.at && created > cur.created)) {
+      out[e.base as LiftBase] = {
+        weight: e.weight, source: e.source === 'tested' ? 'tested' : 'logged', date: e.date, id: e.id, at, created,
+      }
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(out).map(([base, m]) => [base, { weight: m!.weight, source: m!.source, date: m!.date, id: m!.id }]),
+  ) as Partial<Record<LiftBase, Max>>
+}
+
+/** One point of a max's story */
+export interface MaxPoint {
+  weight: number
+  date: Date | null
+  source: Max['source']
+  /** Set for dated entries, so they can be removed */
+  id?: string
+}
+
+/**
+ * How a base's max got where it is, oldest first. With dated entries, those
+ * are the story. Without, it's each time a logged (or entered) classic single
+ * of the defining lift beat the one before.
+ */
+export const maxProgression = (
+  base: LiftBase,
+  entries: MaxEntry[],
+  bests: { exerciseId: string; variant: string; reps: number; weight: number; date: Date | null; source: 'logged' | 'record' }[],
+  singles: LiftSetRow[],
+  liftsById: Map<string, LiftInfo>,
+): MaxPoint[] => {
+  const mine = entries.filter((e) => e.base === base)
+  if (mine.length > 0) {
+    return [...mine]
+      .sort((a, b) => a.date.getTime() - b.date.getTime() || a.createdAt.getTime() - b.createdAt.getTime())
+      .map((e) => ({ weight: e.weight, date: e.date, source: e.source === 'tested' ? 'tested' : 'logged', id: e.id }))
+  }
+  // The lifts whose classic single proves this base (a C&J also proves the clean and the jerk)
+  const proves = (exerciseId: string) => {
+    const lift = liftsById.get(exerciseId)
+    if (!lift?.definesMax) return false
+    return lift.base === base || (lift.base === 'CLEAN_AND_JERK' && (base === 'CLEAN' || base === 'JERK'))
+  }
+  const points: { weight: number; date: Date | null; source: Max['source'] }[] = []
+  for (const b of bests) {
+    if (b.source === 'record' && b.reps === 1 && proves(b.exerciseId)) points.push({ weight: b.weight, date: b.date, source: 'record' })
+  }
+  for (const r of singles) {
+    if (r.madeReps < 1 || !proves(r.exerciseId)) continue
+    if (!isClassicVariant(liftsById.get(r.exerciseId)!.style, r.start, r.receive)) continue
+    points.push({ weight: r.weight, date: r.date, source: 'logged' })
+  }
+  // Undated records count as older than everything logged
+  points.sort((a, b) => (a.date?.getTime() ?? 0) - (b.date?.getTime() ?? 0))
+  const out: MaxPoint[] = []
+  for (const p of points) {
+    if (out.length === 0 || p.weight > out[out.length - 1].weight) out.push(p)
+  }
+  return out
+}
+
+/** A heavier classic single than the max the athlete set: offered as the new max after saving */
+export interface MaxCandidate {
+  base: LiftBase
+  weight: number
+  previous: number
+  previousDate: Date | null
+}
+
+/**
+ * Which set maxes a just-logged session beat. Only bases with a max the
+ * athlete set by hand count: a max read from logged bests moves by itself.
+ */
+export const maxCandidates = (
+  sets: { exerciseId: string; weight: number; madeReps: number; start: string | null; receive: string | null }[],
+  setMaxes: Partial<Record<LiftBase, Max>>,
+  liftsById: Map<string, LiftInfo>,
+): MaxCandidate[] => {
+  const heaviest = new Map<LiftBase, number>()
+  for (const s of sets) {
+    const lift = liftsById.get(s.exerciseId)
+    if (!lift?.definesMax || s.madeReps < 1 || !isClassicVariant(lift.style, s.start, s.receive)) continue
+    const bases: LiftBase[] = lift.base === 'CLEAN_AND_JERK' ? ['CLEAN_AND_JERK', 'CLEAN', 'JERK'] : [lift.base]
+    for (const b of bases) heaviest.set(b, Math.max(heaviest.get(b) ?? 0, s.weight))
+  }
+  const out: MaxCandidate[] = []
+  for (const [base, weight] of heaviest) {
+    const current = setMaxes[base]
+    if (current && weight > current.weight) {
+      out.push({ base, weight, previous: current.weight, previousDate: current.date ?? null })
+    }
+  }
+  return out.sort((a, b) => LIFT_BASES.indexOf(a.base) - LIFT_BASES.indexOf(b.base))
 }

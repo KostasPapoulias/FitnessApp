@@ -67,8 +67,6 @@ export interface LiftMeta {
   name?: string
   /** This lift's best classic single IS the max of its base */
   max?: true
-  /** Default % of the base max for beginner / intermediate / advanced, when the role's doesn't fit */
-  pct?: [number, number, number]
 }
 
 /**
@@ -92,26 +90,26 @@ export const LIFTS: Record<string, { base: LiftBase; style?: 'snatch' | 'clean' 
   'Hang Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 3, start: 'hang_above_knee', receive: 'squat' } },
   'Hang Snatch Below Knee': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 4, start: 'hang_below_knee', receive: 'squat' } },
   'Hang Power Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 5, start: 'hang_above_knee', receive: 'power' } },
-  'Hip Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 6, start: 'hip', receive: 'squat', pct: [50, 60, 65] } },
+  'Hip Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 6, start: 'hip', receive: 'squat' } },
   'Block Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 7, start: 'blocks', receive: 'squat' } },
   'Block Power Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 8, start: 'blocks', receive: 'power' } },
-  'Pause Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 9, start: 'floor', receive: 'squat', pct: [55, 62, 68] } },
-  'No-Feet Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 10, start: 'floor', receive: 'squat', pct: [55, 62, 68] } },
-  'Deficit Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 11, start: 'floor', receive: 'squat', pct: [55, 65, 70] } },
-  'Tall Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'drill', order: 12, start: 'tall', receive: 'squat', pct: [30, 40, 50] } },
-  'Muscle Snatch': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 13, pct: [35, 45, 55] } },
-  'Tall Muscle Snatch': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 14, pct: [20, 25, 30] } },
+  'Pause Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 9, start: 'floor', receive: 'squat' } },
+  'No-Feet Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 10, start: 'floor', receive: 'squat' } },
+  'Deficit Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'lift', order: 11, start: 'floor', receive: 'squat' } },
+  'Tall Snatch': { base: 'SNATCH', style: 'snatch', meta: { family: 'snatch', role: 'drill', order: 12, start: 'tall', receive: 'squat' } },
+  'Muscle Snatch': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 13 } },
+  'Tall Muscle Snatch': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 14 } },
   'Barbell Overhead Squat': { base: 'SNATCH', meta: { family: 'snatch', role: 'overhead', order: 15, name: 'Overhead Squat' } },
   'Snatch Balance': { base: 'SNATCH', meta: { family: 'snatch', role: 'overhead', order: 16 } },
-  'Heaving Snatch Balance': { base: 'SNATCH', meta: { family: 'snatch', role: 'overhead', order: 17, pct: [45, 60, 70] } },
-  'Drop Snatch': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 18, pct: [30, 40, 50] } },
-  'Pressing Snatch Balance': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 19, pct: [25, 30, 40] } },
-  'Sots Press': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 20, pct: [15, 20, 30] } },
-  'Snatch Push Press': { base: 'SNATCH', meta: { family: 'snatch', role: 'press', order: 21, pct: [45, 55, 65] } },
+  'Heaving Snatch Balance': { base: 'SNATCH', meta: { family: 'snatch', role: 'overhead', order: 17 } },
+  'Drop Snatch': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 18 } },
+  'Pressing Snatch Balance': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 19 } },
+  'Sots Press': { base: 'SNATCH', meta: { family: 'snatch', role: 'drill', order: 20 } },
+  'Snatch Push Press': { base: 'SNATCH', meta: { family: 'snatch', role: 'press', order: 21 } },
   'Snatch Pull': { base: 'SNATCH', meta: { family: 'snatch', role: 'pull', order: 22 } },
-  'Snatch High Pull': { base: 'SNATCH', meta: { family: 'snatch', role: 'pull', order: 23, pct: [70, 80, 85] } },
-  'Snatch Deadlift': { base: 'SNATCH', meta: { family: 'snatch', role: 'pull', order: 24, pct: [90, 100, 110] } },
-  'Halting Snatch Deadlift': { base: 'SNATCH', meta: { family: 'snatch', role: 'pull', order: 25, pct: [80, 90, 100] } },
+  'Snatch High Pull': { base: 'SNATCH', meta: { family: 'snatch', role: 'pull', order: 23 } },
+  'Snatch Deadlift': { base: 'SNATCH', meta: { family: 'snatch', role: 'pull', order: 24 } },
+  'Halting Snatch Deadlift': { base: 'SNATCH', meta: { family: 'snatch', role: 'pull', order: 25 } },
 
   // ── Clean ──
   'Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 1, start: 'floor', receive: 'squat', max: true } },
@@ -119,17 +117,17 @@ export const LIFTS: Record<string, { base: LiftBase; style?: 'snatch' | 'clean' 
   'Hang Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 3, start: 'hang_above_knee', receive: 'squat' } },
   'Hang Clean Below Knee': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 4, start: 'hang_below_knee', receive: 'squat' } },
   'Hang Power Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 5, start: 'hang_above_knee', receive: 'power' } },
-  'Hip Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 6, start: 'hip', receive: 'squat', pct: [50, 60, 65] } },
+  'Hip Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 6, start: 'hip', receive: 'squat' } },
   'Block Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 7, start: 'blocks', receive: 'squat' } },
   'Block Power Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 8, start: 'blocks', receive: 'power' } },
-  'Pause Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 9, start: 'floor', receive: 'squat', pct: [55, 62, 68] } },
-  'No-Feet Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 10, start: 'floor', receive: 'squat', pct: [55, 62, 68] } },
-  'Tall Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'drill', order: 11, start: 'tall', receive: 'squat', pct: [35, 45, 55] } },
-  'Muscle Clean': { base: 'CLEAN', meta: { family: 'clean', role: 'drill', order: 12, pct: [40, 50, 55] } },
+  'Pause Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 9, start: 'floor', receive: 'squat' } },
+  'No-Feet Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'lift', order: 10, start: 'floor', receive: 'squat' } },
+  'Tall Clean': { base: 'CLEAN', style: 'clean', meta: { family: 'clean', role: 'drill', order: 11, start: 'tall', receive: 'squat' } },
+  'Muscle Clean': { base: 'CLEAN', meta: { family: 'clean', role: 'drill', order: 12 } },
   'Clean Pull': { base: 'CLEAN', meta: { family: 'clean', role: 'pull', order: 13 } },
-  'Clean High Pull': { base: 'CLEAN', meta: { family: 'clean', role: 'pull', order: 14, pct: [70, 80, 85] } },
-  'Clean Deadlift': { base: 'CLEAN', meta: { family: 'clean', role: 'pull', order: 15, pct: [90, 100, 110] } },
-  'Halting Clean Deadlift': { base: 'CLEAN', meta: { family: 'clean', role: 'pull', order: 16, pct: [80, 90, 100] } },
+  'Clean High Pull': { base: 'CLEAN', meta: { family: 'clean', role: 'pull', order: 14 } },
+  'Clean Deadlift': { base: 'CLEAN', meta: { family: 'clean', role: 'pull', order: 15 } },
+  'Halting Clean Deadlift': { base: 'CLEAN', meta: { family: 'clean', role: 'pull', order: 16 } },
 
   // ── Jerk ──
   'Jerk': { base: 'JERK', style: 'jerk', meta: { family: 'jerk', role: 'lift', order: 1, start: 'front', receive: 'split', max: true } },
@@ -137,12 +135,12 @@ export const LIFTS: Record<string, { base: LiftBase; style?: 'snatch' | 'clean' 
   'Push Jerk': { base: 'JERK', style: 'jerk', meta: { family: 'jerk', role: 'lift', order: 3, start: 'front', receive: 'push' } },
   'Squat Jerk': { base: 'JERK', style: 'jerk', meta: { family: 'jerk', role: 'lift', order: 4, start: 'front', receive: 'squat' } },
   'Behind-the-Neck Jerk': { base: 'JERK', style: 'jerk', meta: { family: 'jerk', role: 'lift', order: 5, start: 'behind_neck', receive: 'split' } },
-  'Pause Jerk': { base: 'JERK', style: 'jerk', meta: { family: 'jerk', role: 'lift', order: 6, start: 'front', receive: 'split', pct: [55, 65, 72] } },
-  'Jerk Balance': { base: 'JERK', meta: { family: 'jerk', role: 'drill', order: 7, pct: [35, 45, 55] } },
-  'Jerk Dip': { base: 'JERK', meta: { family: 'jerk', role: 'overhead', order: 8, pct: [70, 85, 100] } },
+  'Pause Jerk': { base: 'JERK', style: 'jerk', meta: { family: 'jerk', role: 'lift', order: 6, start: 'front', receive: 'split' } },
+  'Jerk Balance': { base: 'JERK', meta: { family: 'jerk', role: 'drill', order: 7 } },
+  'Jerk Dip': { base: 'JERK', meta: { family: 'jerk', role: 'overhead', order: 8 } },
   'Barbell Push Press': { base: 'JERK', meta: { family: 'jerk', role: 'press', order: 9, name: 'Push Press' } },
-  'Behind-the-Neck Push Press': { base: 'JERK', meta: { family: 'jerk', role: 'press', order: 10, pct: [50, 60, 70] } },
-  'Barbell Strict Press': { base: 'JERK', meta: { family: 'jerk', role: 'press', order: 11, name: 'Strict Press', pct: [40, 50, 55] } },
+  'Behind-the-Neck Push Press': { base: 'JERK', meta: { family: 'jerk', role: 'press', order: 10 } },
+  'Barbell Strict Press': { base: 'JERK', meta: { family: 'jerk', role: 'press', order: 11, name: 'Strict Press' } },
 
   // ── Clean & Jerk ──
   'Clean & Jerk': { base: 'CLEAN_AND_JERK', meta: { family: 'clean_and_jerk', role: 'cj', order: 1, max: true } },
@@ -150,10 +148,10 @@ export const LIFTS: Record<string, { base: LiftBase; style?: 'snatch' | 'clean' 
   // ── Squats and strength ──
   'Barbell Full Squat': { base: 'BACK_SQUAT', meta: { family: 'strength', role: 'squat', order: 1, name: 'Back Squat', max: true } },
   'Barbell Front Squat': { base: 'FRONT_SQUAT', meta: { family: 'strength', role: 'squat', order: 2, name: 'Front Squat', max: true } },
-  'Pause Front Squat': { base: 'FRONT_SQUAT', meta: { family: 'strength', role: 'squat', order: 3, pct: [60, 65, 70] } },
-  'Barbell Deadlift': { base: 'DEADLIFT', meta: { family: 'strength', role: 'hinge', order: 4, name: 'Deadlift', max: true, pct: [70, 75, 80] } },
+  'Pause Front Squat': { base: 'FRONT_SQUAT', meta: { family: 'strength', role: 'squat', order: 3 } },
+  'Barbell Deadlift': { base: 'DEADLIFT', meta: { family: 'strength', role: 'hinge', order: 4, name: 'Deadlift', max: true } },
   'Barbell Romanian Deadlift': { base: 'DEADLIFT', meta: { family: 'strength', role: 'hinge', order: 5, name: 'Romanian Deadlift' } },
-  'Barbell Good Morning': { base: 'BACK_SQUAT', meta: { family: 'strength', role: 'hinge', order: 6, name: 'Good Morning', pct: [30, 35, 40] } },
+  'Barbell Good Morning': { base: 'BACK_SQUAT', meta: { family: 'strength', role: 'hinge', order: 6, name: 'Good Morning' } },
 }
 
 export const CATEGORIES = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core']

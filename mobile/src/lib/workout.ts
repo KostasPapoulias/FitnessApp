@@ -7,26 +7,18 @@
  * web's useWorkoutStore.
  */
 import type { Exercise } from '../types'
-import type { LiftChoice, MissReason, Receive } from './weightlifting'
 
 /** One planned set. `reps`/`weight` are what the athlete intends to lift. */
 export interface PlannedSet {
   reps: number
   weight: number
-  /** 1–10; 0 means "not rated" (weightlifting sets don't use RPE) */
   rpe: number
   restSeconds: number
-  /** Weightlifting: reps made out of `reps`. Absent means all made. */
-  made?: number
-  /** Weightlifting: how the bar was received, when not as planned (a snatch caught in power) */
-  receive?: Receive
-  /** Weightlifting: why the missed rep(s) were missed */
-  missReason?: MissReason
 }
 
 /** The smallest piece of an exercise the helpers need (keeps them easy to test). */
 export interface ExerciseSlot {
-  exercise: Pick<Exercise, 'id' | 'name' | 'modality' | 'muscles' | 'liftMeta'>
+  exercise: Pick<Exercise, 'id' | 'name' | 'modality' | 'muscles'>
   sets: PlannedSet[]
   skipped?: boolean
 }
@@ -70,14 +62,12 @@ export const REPS_MIN = 1
 export const REPS_MAX = 999
 export const REST_MAX_S = 600
 
-export type NumberKind = 'weight' | 'reps' | 'rpe' | 'percent'
+export type NumberKind = 'weight' | 'reps' | 'rpe'
 
 export const BOUNDS: Record<NumberKind, { min: number; max: number }> = {
   weight: { min: 0, max: LOAD_MAX_KG },
   reps: { min: REPS_MIN, max: REPS_MAX },
   rpe: { min: 1, max: 10 },
-  // % of a max: up to 130 for pulls and jerk dips
-  percent: { min: 1, max: 130 },
 }
 
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
@@ -198,7 +188,7 @@ export interface SetPayload {
   reps?: number
   weight?: number
   addedWeight?: number
-  /** Weightlifting detail (made reps, the variant, why a rep was missed), on a STRENGTH set */
+  /** Weightlifting detail on a STRENGTH set (the mock meet logs attempts this way) */
   lift?: { madeReps: number; start: string | null; receive: string | null; missReason?: string }
 }
 
@@ -212,29 +202,7 @@ export function buildSetPayload(
   workoutExerciseId: string,
   setIndex: number,
   set: PlannedSet,
-  lift?: LiftChoice | null,
 ): SetPayload {
-  // A weightlifting lift is a strength set plus its detail, whatever its modality
-  if (lift) {
-    const made = clamp(set.made ?? set.reps, 0, set.reps)
-    return {
-      workoutExerciseId,
-      setNumber: setIndex + 1,
-      setType: 'STRENGTH',
-      restSeconds: set.restSeconds,
-      // RPE isn't asked for in weightlifting; 0 means unrated and isn't sent
-      ...(set.rpe >= 1 ? { rpe: set.rpe } : {}),
-      reps: set.reps,
-      weight: Math.max(0, set.weight),
-      lift: {
-        madeReps: made,
-        start: lift.start,
-        // As received, when that differs from the plan; lifts without options send none
-        receive: lift.receive ? (set.receive ?? lift.receive) : null,
-        ...(made < set.reps && set.missReason ? { missReason: set.missReason } : {}),
-      },
-    }
-  }
   const setType = MODALITY_SET_TYPE[modality] ?? 'STRENGTH'
   const base = {
     workoutExerciseId,
@@ -277,7 +245,7 @@ export function summariseSession(
     // The heaviest set; on a tie the first one wins
     const best = doneSets.reduce((a, b) => (b.weight > a.weight ? b : a), doneSets[0] ?? { weight: 0, reps: 0 })
     return {
-      name: se.exercise.liftMeta?.name ?? se.exercise.name,
+      name: se.exercise.name,
       modality: se.exercise.modality ?? '',
       count: doneSets.length,
       topWeight: best?.weight ?? 0,
