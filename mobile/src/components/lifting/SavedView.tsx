@@ -108,14 +108,13 @@ export function SavedView({ info, onDone }: { info: SavedInfo; onDone: () => voi
         </Text>
       )}
 
-      <View className="mt-6 flex-row flex-wrap gap-2">
+      <View className="mt-6 flex-row gap-2">
         {[
           { n: String(stats.reps), l: t('stat.reps') },
           { n: String(stats.heavy), l: t('stat.heavy') },
           { n: stats.avgIntensity != null ? `${stats.avgIntensity}%` : '—', l: t('stat.avg') },
-          { n: `${stats.tonnage.toLocaleString(intl)} kg`, l: t('stat.tonnage') },
         ].map((s) => (
-          <View key={s.l} className="min-w-[45%] flex-1 rounded-card bg-dark-800 p-3.5">
+          <View key={s.l} className="flex-1 rounded-card bg-dark-800 p-3.5">
             <Text className="text-2xl font-bold text-dark-100" style={{ fontVariant: ['tabular-nums'] }}>{s.n}</Text>
             <Text className="text-[13px] text-dark-300">{s.l}</Text>
           </View>

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { fatigueService } from '../services/fatigue.service'
-import { MuscleFatigue, SleepReadiness } from '../types'
+import { MuscleFatigue, SleepReadiness, TrainingLoad } from '../types'
 
 /**
  * Muscle fatigue and readiness for Home's body map.
@@ -20,6 +20,10 @@ interface FatigueStore {
   readinessScore: number
   /** Sleep's share of readinessScore; null until the first fetch */
   sleep: SleepReadiness | null
+  /** Whole-body fatigue, 0–100 (cardio and metcons load it) */
+  systemicFatigue: number
+  /** The weeks-long trend; null until fetched (Profile) */
+  trainingLoad: TrainingLoad | null
   /** True once a fetch has succeeded */
   loaded: boolean
   isLoading: boolean
@@ -27,6 +31,8 @@ interface FatigueStore {
   selectedMuscleName: string | null
 
   fetchFatigue: () => Promise<void>
+  /** A failure leaves the last value: the card just doesn't update */
+  fetchTrainingLoad: () => Promise<void>
   selectMuscle: (muscleName: string | null) => void
   /** Throws on failure, so the popup can show it */
   overrideMuscle: (muscleId: string, level: number) => Promise<void>
@@ -37,6 +43,8 @@ const INITIAL = {
   muscles: [],
   readinessScore: 0,
   sleep: null,
+  systemicFatigue: 0,
+  trainingLoad: null,
   loaded: false,
   isLoading: false,
   error: false,
@@ -54,12 +62,21 @@ export const useFatigueStore = create<FatigueStore>((set) => ({
         muscles: data.muscles,
         readinessScore: data.readinessScore,
         sleep: data.sleep ?? null,
+        systemicFatigue: data.systemicFatigue ?? 0,
         loaded: true,
         isLoading: false,
       })
     } catch {
       // Keeps whatever was shown before; Home decides how to show the error
       set({ isLoading: false, error: true })
+    }
+  },
+
+  fetchTrainingLoad: async () => {
+    try {
+      set({ trainingLoad: await fatigueService.getTrainingLoad() })
+    } catch {
+      // Keeps the last value
     }
   },
 

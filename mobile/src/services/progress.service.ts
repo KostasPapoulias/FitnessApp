@@ -1,5 +1,5 @@
 import api from './api'
-import { E1rmPoint, HistoryPage, ProgressSummary } from '../types'
+import { E1rmPoint, ExerciseHistory, HistoryPage, ProgressSummary } from '../types'
 
 /** Ported from frontend/src/services/progress.service.ts; add the other calls as screens need them. */
 export const progressService = {
@@ -13,6 +13,15 @@ export const progressService = {
   getExerciseSeries: async (exerciseId: string): Promise<E1rmPoint[]> => {
     const res = await api.get(`/progress/strength/${exerciseId}`)
     return res.data.data.points
+  },
+
+  /**
+   * One exercise's recent sessions with every set, newest first (up to 50),
+   * plus its all-time best e1RM, session count and last note.
+   */
+  getExerciseHistory: async (exerciseId: string, limit = 50): Promise<ExerciseHistory> => {
+    const res = await api.get(`/progress/exercises/${exerciseId}/history`, { params: { limit } })
+    return res.data.data
   },
 
   /** One page of session history. Pass the previous page's `nextCursor` to continue. */

@@ -26,11 +26,11 @@ const LEGEND = [
 ] as const
 
 /**
- * Home: greeting, readiness score, the muscle fatigue map, and what sleep did
- * to readiness.
+ * Home: greeting, readiness score and the muscle fatigue map. (Sleep logging,
+ * and the note on what sleep did to readiness, are left out of the app for now.)
  *
  * Not ported yet (their screens don't exist on mobile): the
- * "Finish your setup" card, and the tilt effect on the body (needs a motion
+ * "Finish your setup" card (Training setup now lives in Profile), and the tilt effect on the body (needs a motion
  * sensor package).
  */
 export default function Home() {
@@ -38,7 +38,6 @@ export default function Home() {
   const user = useAuthStore((s) => s.user)
   // One selector per value: Home re-renders only when one of these changes
   const readinessScore = useFatigueStore((s) => s.readinessScore)
-  const sleep = useFatigueStore((s) => s.sleep)
   const loaded = useFatigueStore((s) => s.loaded)
   const isLoading = useFatigueStore((s) => s.isLoading)
   const error = useFatigueStore((s) => s.error)
@@ -146,16 +145,6 @@ export default function Home() {
 
       {error && (
         <Text className="mt-4 text-center text-xs text-brand-red">{t('home.loadError')}</Text>
-      )}
-
-      {/* What sleep did to readiness. The note comes translated from the server
-          (Accept-Language). Sleep logging isn't on mobile yet, so no "Log it" link. */}
-      {sleep && (
-        <View className="mt-6 rounded-card border border-dark-600 bg-dark-800 px-3 py-2.5">
-          <Text className={`text-xs leading-relaxed ${sleep.applied ? 'text-dark-300' : 'text-dark-400'}`}>
-            {sleep.note}
-          </Text>
-        </View>
       )}
 
       {/* Opens itself when a muscle is selected */}

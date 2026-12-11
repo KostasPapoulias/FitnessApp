@@ -1,10 +1,16 @@
 import api from './api'
-import { FatigueData } from '../types'
+import { FatigueData, TrainingLoad } from '../types'
 
-/** Ported from frontend/src/services/fatigue.service.ts (getTrainingLoad comes with Progress). */
+/** Ported from frontend/src/services/fatigue.service.ts. */
 export const fatigueService = {
   getCurrent: async (): Promise<FatigueData> => {
     const res = await api.get('/fatigue/current')
+    return res.data.data
+  },
+
+  /** The weeks-long trend: fitness, fatigue, form (Profile's training load card). */
+  getTrainingLoad: async (): Promise<TrainingLoad> => {
+    const res = await api.get('/fatigue/load')
     return res.data.data
   },
 

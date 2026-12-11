@@ -3,11 +3,11 @@ import { Pressable, Text, View } from 'react-native'
 import { useT } from '../../i18n'
 import { pctOf } from '../../lib/liftLog'
 import {
-  comparePeriods, fmtTonnage, HistorySession, PeriodNumbers, prTimeline, sessionNumbers, weeklyNumbers,
+  comparePeriods, HistorySession, PeriodNumbers, prTimeline, sessionNumbers, weeklyNumbers,
 } from '../../lib/liftStats'
-import { FEEL_LABEL, MaxPoint, MISS_LABEL, MissReason, Receive, RECEIVE_LABEL } from '../../lib/weightlifting'
+import { MaxPoint, MISS_LABEL, MissReason, Receive, RECEIVE_LABEL } from '../../lib/weightlifting'
 import { useThemeColors } from '../../theme/useThemeColors'
-import { MadeDot, MissCross, Segmented } from './bits'
+import { FeelChip, MadeDot, MissBadge, MissCross, PrBadge, Segmented, Tag } from './bits'
 import { WeekChart, WeekMetric } from './charts'
 
 /**
@@ -20,7 +20,11 @@ import { WeekChart, WeekMetric } from './charts'
 
 type Mode = 'kg' | 'pct'
 
-/** The picked session: top set, %, max then, average intensity, lifts, tonnage, PRs, misses, then its rows */
+/**
+ * The picked session: date and feel; top set, average intensity and lifts;
+ * then one line of pills (the max it was read against, PRs, misses and why);
+ * then its rows, each with a dot per set (● made, ✕ missed).
+ */
 export function SessionCallout({
   session, current, mode, planned = null,
 }: {
@@ -31,13 +35,11 @@ export function SessionCallout({
   planned?: string | null
 }) {
   const { t, intl, num } = useT()
-  const variant = (receive: string | null) =>
-    receive && planned && receive !== planned ? ` ${t(RECEIVE_LABEL[receive as Receive]).toLocaleLowerCase(intl)}` : ''
-  const colors = useThemeColors()
   const n = sessionNumbers(session, current)
   const pct = mode === 'pct' && n.max != null
-  const misses = session.sets.filter((s) => s.madeReps < s.reps)
-  const reasons = [...new Set(misses.map((m) => m.missReason).filter(Boolean))] as MissReason[]
+  const variant = (receive: string | null) =>
+    receive && planned && receive !== planned ? ` ${t(RECEIVE_LABEL[receive as Receive]).toLocaleLowerCase(intl)}` : ''
+  const reasons = [...new Set(session.sets.filter((s) => s.madeReps < s.reps).map((m) => m.missReason).filter(Boolean))] as MissReason[]
   // Rows with each set's mark, in order
   const rows: { weight: number; reps: number; marks: boolean[]; pr: boolean }[] = []
   for (const s of session.sets) {
@@ -48,46 +50,47 @@ export function SessionCallout({
       last.pr ||= pr
     } else rows.push({ weight: s.weight, reps: s.reps, marks: [s.madeReps >= s.reps], pr })
   }
+  const gain = (p: { weight: number; previous: number | null }) =>
+    p.previous != null ? ` · +${num(p.weight - p.previous, (p.weight - p.previous) % 1 ? 1 : 0)}` : ''
+
   return (
-    <View className="mt-4 rounded-card border border-dark-500 bg-dark-800 px-4 py-3">
-      <View className="flex-row items-baseline justify-between">
+    <View className="mt-4 rounded-card bg-dark-800 px-4 pb-1.5 pt-3">
+      <View className="flex-row items-center justify-between">
         <Text className="text-[15px] font-semibold text-dark-100">
           {new Date(session.date).toLocaleDateString(intl, { weekday: 'short', day: 'numeric', month: 'short' })}
         </Text>
-        {session.feel ? <Text style={{ color: colors.feel[session.feel] }} className="text-[13px] font-semibold">{t(FEEL_LABEL[session.feel])}</Text> : null}
+        {session.feel ? <FeelChip feel={session.feel} /> : null}
       </View>
 
-      {/* The session in four numbers */}
-      <View className="mt-2 flex-row">
+      <View className="mt-3 flex-row">
         <Num label={t('detail.topSet')} value={pct ? `${n.topPct}%` : `${n.top.weight}×${n.top.reps}`} sub={pct ? `${n.top.weight}×${n.top.reps}` : n.topPct != null ? `${n.topPct}%` : undefined} />
         <Num label={t('cmp.avg')} value={n.avgPct != null ? `${n.avgPct}%` : '—'} />
-        <Num label={t('cmp.reps')} value={`${n.reps}`} sub={n.missed ? t('detail.misses', { n: n.missed }) : undefined} warn={n.missed > 0} />
-        <Num label={t('cmp.tonnage')} value={fmtTonnage(n.tonnage, num)} />
+        <Num label={t('cmp.reps')} value={`${n.reps}`} sub={n.max != null ? t('detail.heavyN', { n: n.heavy }) : undefined} />
       </View>
 
-      <Text className="mt-2 text-[13px] text-dark-300">
-        {n.max != null ? t('detail.maxThen', { kg: n.max }) : t('detail.needMax')}
-        {n.prs.length > 0 ? (
-          <Text style={{ color: colors.pr }} className="font-semibold">
-            {'  ·  PR '}{n.prs.map((p) => `${p.reps}RM${variant(p.receive)} ${p.weight}${p.previous != null ? ` (+${num(p.weight - p.previous, p.weight - p.previous < 1 ? 1 : 0)})` : ''}`).join(', ')}
-          </Text>
-        ) : null}
-        {reasons.length > 0 ? (
-          <Text style={{ color: colors.miss }}>{'  ·  '}{reasons.map((r) => t(MISS_LABEL[r]).toLocaleLowerCase(intl)).join(', ')}</Text>
-        ) : null}
-      </Text>
+      <View className="mt-3 flex-row flex-wrap items-center gap-1.5">
+        <Tag>{n.max != null ? t('detail.maxThen', { kg: n.max }) : t('detail.needMax')}</Tag>
+        {n.prs.map((p) => (
+          <PrBadge key={`${p.reps}-${p.receive}`} label={`${p.reps}RM${variant(p.receive)} ${p.weight}${gain(p)}`} />
+        ))}
+        {n.missed > 0 && (
+          <MissBadge count={n.missed} label={reasons.length ? reasons.map((r) => t(MISS_LABEL[r]).toLocaleLowerCase(intl)).join(', ') : undefined} />
+        )}
+      </View>
 
       <View className="mt-2">
         {rows.map((r, i) => (
-          <View key={i} className={`h-[38px] flex-row items-center ${i > 0 ? 'border-t border-dark-600' : ''}`}>
-            <Text className="w-16 text-[17px] font-bold text-dark-100">{pct ? `${pctOf(r.weight, n.max)}%` : r.weight}</Text>
-            <Text className="flex-1 text-[15px] text-dark-100">
-              × {r.reps}{r.marks.length > 1 ? ` × ${r.marks.length}` : ''}
-              {r.pr ? <Text style={{ color: colors.pr }} className="text-[12px] font-bold">  PR</Text> : null}
+          <View key={i} className="h-[40px] flex-row items-center border-t border-dark-600">
+            <Text className="w-16 text-[17px] font-bold text-dark-100" style={{ fontVariant: ['tabular-nums'] }}>
+              {pct ? `${pctOf(r.weight, n.max)}%` : r.weight}
             </Text>
-            <Text className="w-14 text-right text-sm text-dark-300">{pct ? `${r.weight} kg` : n.max ? `${pctOf(r.weight, n.max)}%` : '—'}</Text>
-            <View className="w-16 flex-row items-center justify-end gap-1">
-              {r.marks.map((ok, k) => (ok ? <MadeDot key={k} size={9} /> : <MissCross key={k} size={10} />))}
+            <View className="flex-1 flex-row items-center gap-2">
+              <Text className="text-[15px] text-dark-300">× {r.reps}{r.marks.length > 1 ? ` × ${r.marks.length}` : ''}</Text>
+              {r.pr && <PrBadge />}
+            </View>
+            <Text className="w-14 text-right text-[13px] text-dark-300">{pct ? `${r.weight} kg` : n.max ? `${pctOf(r.weight, n.max)}%` : ''}</Text>
+            <View className="w-20 flex-row items-center justify-end gap-1.5">
+              {r.marks.map((ok, k) => (ok ? <MadeDot key={k} size={10} /> : <MissCross key={k} size={10} />))}
             </View>
           </View>
         ))}
@@ -96,22 +99,17 @@ export function SessionCallout({
   )
 }
 
-const Num = ({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) => {
-  const colors = useThemeColors()
-  return (
-    <View className="flex-1">
-      <Text className="text-[19px] font-bold text-dark-100" style={{ fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-      <Text className="text-[11px] text-dark-300">{label}</Text>
-      {sub ? <Text className="text-[11px]" style={{ color: warn ? colors.miss : colors.neutral[300] }}>{sub}</Text> : null}
-    </View>
-  )
-}
+const Num = ({ label, value, sub }: { label: string; value: string; sub?: string }) => (
+  <View className="flex-1">
+    <Text className="text-[20px] font-bold text-dark-100" style={{ fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    <Text className="text-[11px] text-dark-300">{label}{sub ? ` · ${sub}` : ''}</Text>
+  </View>
+)
 
-const METRICS: WeekMetric[] = ['reps', 'tonnage', 'avgPct', 'top']
+const METRICS: WeekMetric[] = ['reps', 'avgPct', 'top']
 
 /**
- * Week by week: reps (by intensity), tonnage, average intensity or the top
- * set. Tap or drag across a week to read it in full underneath.
+ * Week by week: reps (by intensity), average intensity or the top set. Tap or drag across a week to read it in full underneath.
  */
 export function WeekPanel({
   sessions, current, mode, height, onScrubChange,
@@ -122,7 +120,7 @@ export function WeekPanel({
   height?: number
   onScrubChange?: (active: boolean) => void
 }) {
-  const { t, intl, num, tn } = useT()
+  const { t, intl, tn } = useT()
   const colors = useThemeColors()
   const [metric, setMetric] = useState<WeekMetric>('reps')
   const weeks = useMemo(() => weeklyNumbers(sessions, current), [sessions, current])
@@ -130,7 +128,7 @@ export function WeekPanel({
   if (weeks.length === 0) return null
   const week = weeks.find((w) => w.week === picked) ?? weeks[weeks.length - 1]
   const metricLabel: Record<WeekMetric, string> = {
-    reps: t('week.reps'), tonnage: t('week.tonnage'), avgPct: t('week.avg'), top: t('week.top'),
+    reps: t('week.reps'), avgPct: t('week.avg'), top: t('week.top'),
   }
 
   return (
@@ -157,7 +155,7 @@ export function WeekPanel({
           <Text className="font-normal text-dark-300">  ·  {tn('week.sessions', week.sessions)}</Text>
         </Text>
         <Text className="mt-0.5 text-[13px] text-dark-300">
-          {t('chart.liftsN', { n: week.reps })} · {fmtTonnage(week.tonnage, num)}
+          {t('chart.liftsN', { n: week.reps })}{week.heavyReps ? ` · ${t('detail.heavyN', { n: week.heavyReps })}` : ''}
           {week.avgPct != null ? ` · ${t('chart.avgPct', { n: week.avgPct })}` : ''}
           {week.topKg != null ? ` · ${t('detail.top')} ${mode === 'pct' && week.topPct != null ? `${week.topPct}%` : `${week.topKg} kg`}` : ''}
           {week.heavy.tried > 0 ? ` · ${t('week.make', { made: week.heavy.made, tried: week.heavy.tried })}` : ''}
@@ -169,7 +167,7 @@ export function WeekPanel({
 
 /** The last 4 weeks against the 4 before, with what moved */
 export function PeriodCompare({ sessions, current, now }: { sessions: HistorySession[]; current: number | null; now: Date }) {
-  const { t, num } = useT()
+  const { t } = useT()
   const { recent, before } = useMemo(() => comparePeriods(sessions, current, now), [sessions, current, now])
   if (recent.sessions === 0 && before.sessions === 0) return null
   const rows: { label: string; key: keyof PeriodNumbers; fmt: (v: number) => string; higherIsBetter: boolean | null }[] = [
@@ -177,7 +175,7 @@ export function PeriodCompare({ sessions, current, now }: { sessions: HistorySes
     { label: t('cmp.avg'), key: 'avgPct', fmt: (v) => `${v}%`, higherIsBetter: null },
     { label: t('cmp.make'), key: 'makeRate', fmt: (v) => `${v}%`, higherIsBetter: true },
     { label: t('cmp.reps'), key: 'reps', fmt: (v) => `${v}`, higherIsBetter: null },
-    { label: t('cmp.tonnage'), key: 'tonnage', fmt: (v) => fmtTonnage(v, num), higherIsBetter: null },
+    { label: t('cmp.heavy'), key: 'heavyReps', fmt: (v) => `${v}`, higherIsBetter: null },
     { label: t('cmp.sessions'), key: 'sessions', fmt: (v) => `${v}`, higherIsBetter: null },
   ]
   return (
@@ -199,7 +197,7 @@ export function PeriodCompare({ sessions, current, now }: { sessions: HistorySes
             <Text className="flex-1 text-[14px] text-dark-100">{r.label}</Text>
             <Text className="w-20 text-right text-[14px] text-dark-300">{a != null ? r.fmt(a) : '—'}</Text>
             <Text className="w-20 text-right text-[14px] font-semibold text-dark-100">{b != null ? r.fmt(b) : '—'}</Text>
-            <Delta value={delta} good={r.higherIsBetter} fmt={r.key === 'tonnage' ? (v) => fmtTonnage(Math.abs(v), num) : undefined} />
+            <Delta value={delta} good={r.higherIsBetter} />
           </View>
         )
       })}
@@ -208,12 +206,12 @@ export function PeriodCompare({ sessions, current, now }: { sessions: HistorySes
 }
 
 /** ↑ 4 in teal when up is good, ↓ in red when down is bad, grey when it's neither */
-function Delta({ value, good, fmt }: { value: number | null; good: boolean | null; fmt?: (v: number) => string }) {
+function Delta({ value, good }: { value: number | null; good: boolean | null }) {
   const colors = useThemeColors()
   if (value == null || value === 0) return <Text className="w-14 text-right text-[13px] text-dark-300">{value === 0 ? '=' : ''}</Text>
   const up = value > 0
   const color = good == null ? colors.neutral[300] : up === good ? colors.teal : colors.miss
-  const text = fmt ? fmt(value) : `${Math.abs(Math.round(value * 10) / 10)}`
+  const text = `${Math.abs(Math.round(value * 10) / 10)}`
   return (
     <Text className="w-14 text-right text-[13px] font-semibold" style={{ color }}>
       {up ? '↑' : '↓'} {text}
@@ -280,21 +278,23 @@ export function PrList({
         {t('pr.title')} <Text className="text-[13px] font-normal text-dark-300">· {prs.length}</Text>
       </Text>
       {shown.map((p) => (
-        <Pressable key={`${p.sessionId}-${p.reps}-${p.receive}`} onPress={() => onPick(p.sessionId)} className="h-[42px] flex-row items-center border-t border-dark-600 active:opacity-60">
-          <Text className="w-20 text-[14px] text-dark-300">{new Date(p.date).toLocaleDateString(intl, { day: 'numeric', month: 'short' })}</Text>
-          <Text className="w-20 text-[14px] font-semibold" numberOfLines={1} style={{ color: colors.pr }}>
-            {p.reps}RM
+        <Pressable key={`${p.sessionId}-${p.reps}-${p.receive}`} onPress={() => onPick(p.sessionId)} className="h-[48px] flex-row items-center border-t border-dark-600 active:opacity-60">
+          <Text className="w-20 text-[17px] font-bold text-dark-100" style={{ fontVariant: ['tabular-nums'] }}>
+            {mode === 'pct' && p.pct != null ? `${p.pct}%` : p.weight}
+            <Text className="text-[12px] font-normal text-dark-300">{mode === 'pct' && p.pct != null ? '' : ' kg'}</Text>
+          </Text>
+          <View className="flex-1 flex-row items-center gap-1.5">
+            <PrBadge label={`${p.reps}RM`} />
             {p.receive && planned && p.receive !== planned ? (
-              <Text className="text-[12px] font-normal text-dark-300"> {t(RECEIVE_LABEL[p.receive as Receive]).toLocaleLowerCase(intl)}</Text>
+              <Text className="text-[12px] text-dark-300">{t(RECEIVE_LABEL[p.receive as Receive]).toLocaleLowerCase(intl)}</Text>
             ) : null}
-          </Text>
-          <Text className="flex-1 text-[17px] font-bold text-dark-100">
-            {mode === 'pct' && p.pct != null ? `${p.pct}%` : `${p.weight}`}
-            <Text className="text-[12px] font-normal text-dark-300"> {mode === 'pct' && p.pct != null ? `${p.weight} kg` : 'kg'}</Text>
-          </Text>
-          <Text className="text-[13px] text-dark-300">
-            {p.previous != null ? `+${num(p.weight - p.previous, (p.weight - p.previous) % 1 ? 1 : 0)}` : t('pr.first')}
-          </Text>
+          </View>
+          <View className="items-end">
+            <Text className="text-[13px] font-semibold" style={{ color: p.previous != null ? colors.teal : colors.neutral[300] }}>
+              {p.previous != null ? `+${num(p.weight - p.previous, (p.weight - p.previous) % 1 ? 1 : 0)}` : t('pr.first')}
+            </Text>
+            <Text className="text-[11px] text-dark-300">{new Date(p.date).toLocaleDateString(intl, { day: 'numeric', month: 'short' })}</Text>
+          </View>
         </Pressable>
       ))}
       {prs.length > 6 && (
