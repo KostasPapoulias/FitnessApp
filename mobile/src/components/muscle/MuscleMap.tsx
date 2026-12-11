@@ -81,9 +81,15 @@ export const MuscleMap = memo(function MuscleMap({
   gender,
   height,
   loading = false,
+  levels,
 }: {
   side: BodySide
   gender?: string | null
+  /**
+   * Fatigue (0–100) by muscle name, to draw instead of today's: a past day's
+   * snapshot (Calendar). Muscles aren't tappable then.
+   */
+  levels?: Record<string, number>
   /** No fatigue data yet: the grey body pulses */
   loading?: boolean
   /** Height of the male figure; the female one is drawn FEMALE_SCALE taller */
@@ -110,8 +116,11 @@ export const MuscleMap = memo(function MuscleMap({
   const pulse = useAnimatedStyle(() => ({ opacity: opacity.get() }))
 
   const colorByName = useMemo(
-    () => new Map(muscles.map((m) => [m.muscleName, fatigue[fatigueBand(m.fatigueLevel)]])),
-    [muscles, fatigue]
+    () =>
+      levels
+        ? new Map(Object.entries(levels).map(([name, level]) => [name, fatigue[fatigueBand(level)]]))
+        : new Map(muscles.map((m) => [m.muscleName, fatigue[fatigueBand(m.fatigueLevel)]])),
+    [levels, muscles, fatigue]
   )
 
   return (
@@ -144,7 +153,7 @@ export const MuscleMap = memo(function MuscleMap({
                 key={groupId}
                 fill={colorByName.get(muscleName) ?? body.noData}
                 // Only muscles the API knows about can be opened
-                onPress={hasData ? () => selectMuscle(muscleName) : undefined}
+                onPress={hasData && !levels ? () => selectMuscle(muscleName) : undefined}
               >
                 {paths.map((d, i) => (
                   <Path key={i} d={d} />

@@ -1,7 +1,8 @@
-import { Stack } from 'expo-router'
+import { router, Stack } from 'expo-router'
 import { useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { useHistory } from '../../../hooks/useHistory'
+import { localDay } from '../../../lib/liftLog'
 import { MessageKey, useT } from '../../../i18n'
 import { useThemeColors } from '../../../theme/useThemeColors'
 import { HistoryRow } from '../../../types'
@@ -181,8 +182,14 @@ function HistoryList({ filter }: { filter: string }) {
 /** One session card. Not tappable yet: on the web it opens the day in Calendar, which isn't ported. */
 function SessionRow({ session, translation }: { session: HistoryRow; translation: T }) {
   const { t } = translation
+  // Opens the day in the Calendar tab. The local day, not dateTime.slice(0, 10):
+  // that is the UTC date, a day late for a workout after 22:00 in Greece.
   return (
-    <View className="rounded-card border border-dark-600 bg-dark-800 p-3.5">
+    <Pressable
+      onPress={() => router.navigate({ pathname: '/calendar', params: { date: localDay(new Date(session.dateTime)) } })}
+      accessibilityRole="button"
+      className="rounded-card border border-dark-600 bg-dark-800 p-3.5 active:opacity-70"
+    >
       <View className="flex-row items-center gap-2">
         <Text className="text-sm font-bold text-dark-100">{fmtDate(session.dateTime, translation.intl)}</Text>
         {session.templateName && (
@@ -200,6 +207,6 @@ function SessionRow({ session, translation }: { session: HistoryRow; translation
       <Text numberOfLines={2} className="mt-1.5 text-[11px] leading-relaxed text-dark-400">
         {session.exercises.map((e) => e.name).join(', ') || t('history.noExercises')}
       </Text>
-    </View>
+    </Pressable>
   )
 }

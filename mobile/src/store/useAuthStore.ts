@@ -12,6 +12,7 @@ import { resetWorkoutOnLogout } from './useWorkoutStore'
 import { useWeightliftingStore } from './useWeightliftingStore'
 // Read inside logout only, so the two stores importing each other is fine
 import { useProfileStore } from './useProfileStore'
+import { useCalendarStore } from './useCalendarStore'
 
 /**
  * Who is signed in. Ported from frontend/src/store/useAuthStore.ts.
@@ -115,6 +116,7 @@ export const useAuthStore = create<AuthStore>()(
         useFatigueStore.getState().reset()
         useWeightliftingStore.getState().reset()
         useProfileStore.getState().reset()
+        useCalendarStore.getState().reset()
         await resetWorkoutOnLogout()
         set({ user: null, isAuthenticated: false, isBootstrapping: false })
       },

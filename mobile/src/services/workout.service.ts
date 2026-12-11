@@ -87,4 +87,29 @@ export const workoutService = {
     const res = await api.delete(`/workout/sessions/${sessionId}`)
     return res.data.data as { id: string; reversed: boolean }
   },
+
+  /** Correct a logged set. The server re-scores the session and rebuilds fatigue. Empty fields aren't sent. */
+  updateSet: async (setId: string, patch: {
+    reps?: number
+    weight?: number
+    addedWeight?: number
+    distance?: number
+    time?: number
+    rpe?: number | null
+  }) => {
+    const res = await api.patch(`/workout/sets/${setId}`, patch)
+    return res.data.data
+  },
+
+  /** Remove one logged set; the session is re-scored and fatigue rebuilt. */
+  deleteSet: async (setId: string) => {
+    const res = await api.delete(`/workout/sets/${setId}`)
+    return res.data.data
+  },
+
+  /** An exercise's note in a finished session (notes don't touch fatigue). Empty clears it. */
+  updateExerciseNotes: async (sessionId: string, workoutExerciseId: string, notes: string) => {
+    const res = await api.patch(`/workout/sessions/${sessionId}/exercises/${workoutExerciseId}`, { notes })
+    return res.data.data
+  },
 }

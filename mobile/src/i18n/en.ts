@@ -524,6 +524,15 @@ export const en = {
   'calendar.deleteBody': 'Every set in it is removed, and the fatigue it caused is reversed — your readiness and muscle map will change. This cannot be undone.',
   'calendar.removeSetFailed': 'Could not remove that set.',
   'calendar.deleteSessionFailed': 'Could not delete that workout.',
+  'calendar.loadError': 'Couldn’t load the calendar. Pull down to try again.',
+  'calendar.note': 'Note',
+  'setEdit.title': 'Set {number}',
+  'setEdit.body': 'Changing a recorded set re-scores the workout and rebuilds your fatigue and readiness.',
+  'setEdit.weightKg': 'Weight (kg)',
+  'setEdit.addedKg': 'Added weight (kg)',
+  'setEdit.distanceKm': 'Distance (km)',
+  'setEdit.timeSec': 'Time (seconds)',
+  'setEdit.saveFailed': 'Could not save that change.',
 
   //  AI coach
   'ai.title': 'AI Coach',
@@ -864,6 +873,7 @@ export const en = {
   'sets.tapToCorrect': 'Tap a set to correct it, or swipe it. ',
   'sets.swipeToEdit': 'Swipe a set to edit or remove it. ',
   'sets.rebuilt': 'Fatigue and readiness are rebuilt from what you change.',
+  'sets.tapToCorrectMobile': 'Tap a set to correct or remove it. ',
   'sets.colSet': 'Set',
   'sets.colReps': 'Reps',
   'sets.colWeight': 'Weight',

@@ -530,6 +530,15 @@ export const el: Record<MessageKey, string> = {
   'calendar.deleteBody': 'Κάθε σετ μέσα της αφαιρείται και η κόπωση που προκάλεσε αναιρείται — η ετοιμότητα και ο χάρτης μυών σου θα αλλάξουν. Δεν αναιρείται.',
   'calendar.removeSetFailed': 'Το σετ δεν αφαιρέθηκε.',
   'calendar.deleteSessionFailed': 'Η προπόνηση δεν διαγράφηκε.',
+  'calendar.loadError': 'Δεν φορτώθηκε το ημερολόγιο. Σύρε προς τα κάτω για να ξαναδοκιμάσεις.',
+  'calendar.note': 'Σημείωση',
+  'setEdit.title': 'Σετ {number}',
+  'setEdit.body': 'Η αλλαγή ενός καταγεγραμμένου σετ βαθμολογεί ξανά την προπόνηση και ξαναϋπολογίζει την κόπωση και την ετοιμότητά σου.',
+  'setEdit.weightKg': 'Βάρος (kg)',
+  'setEdit.addedKg': 'Πρόσθετο βάρος (kg)',
+  'setEdit.distanceKm': 'Απόσταση (km)',
+  'setEdit.timeSec': 'Χρόνος (δευτερόλεπτα)',
+  'setEdit.saveFailed': 'Η αλλαγή δεν αποθηκεύτηκε.',
 
   //  AI coach
   'ai.title': 'AI Coach',
@@ -861,6 +870,7 @@ export const el: Record<MessageKey, string> = {
   'sets.tapToCorrect': 'Πάτα ένα σετ για να το διορθώσεις, ή σύρ’ το. ',
   'sets.swipeToEdit': 'Σύρε ένα σετ για επεξεργασία ή αφαίρεση. ',
   'sets.rebuilt': 'Η κόπωση και η ετοιμότητα υπολογίζονται ξανά από τις αλλαγές σου.',
+  'sets.tapToCorrectMobile': 'Πάτα ένα σετ για να το διορθώσεις ή να το αφαιρέσεις. ',
   'sets.colSet': 'Σετ',
   'sets.colReps': 'Επαν.',
   'sets.colWeight': 'Βάρος',
