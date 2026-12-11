@@ -21,13 +21,13 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://somatrack-api-fnjz.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://somatrack-api-eu.onrender.com"
       },
       "channel": "preview"
     },
     "production": {
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://somatrack-api-fnjz.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://somatrack-api-eu.onrender.com"
       },
       "channel": "production"
     }
