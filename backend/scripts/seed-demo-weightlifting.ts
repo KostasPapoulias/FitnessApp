@@ -5,11 +5,21 @@
  *
  *   npx tsx scripts/seed-demo-weightlifting.ts
  *
- * Every session goes through logSession(), the same function behind
- * POST /api/weightlifting/log, so the sets, complexes, misses, fatigue and
- * strength estimates are exactly what the app would have written had Alex
- * logged each day by hand. When a session beats a max he set, the seed says
- * "yes" to the "new max?" prompt, the way the app does after saving.
+ * The rows are the ones POST /api/weightlifting/log writes: each day goes
+ * through the same rules as logSession() (logToWrites expands rows and
+ * complexes into sets, the lift's preset start / receive fill in, the
+ * session RPE lands on every set, the duration is estimated from the set
+ * count). When a session beats a max he set, the seed says "yes" to the
+ * "new max?" prompt, the way the app does after saving.
+ *
+ * What differs is only how it's written: logSession() saves one session per
+ * call and replays the whole fatigue history after each, which is fine from
+ * Render (next to the database) but thousands of round trips from a laptop
+ * to Supabase. So the seed builds all 90 days in memory, inserts them with a
+ * handful of bulk createMany calls, then scores everything once, the way the
+ * production path does for an edited past session:
+ *   recomputeStrengthEstimates → rescoreSession (each) → recomputeUserFatigue
+ * If logSession() changes what it stores, change step 4 here to match.
  *
  * The story, in four-week blocks (three loading weeks, one deload):
  *   - his real strength rises ~10% over the 90 days,
@@ -23,10 +33,16 @@
  * Run it against whichever database DATABASE_URL points at.
  */
 import 'dotenv/config'
+import crypto from 'node:crypto'
 import bcrypt from 'bcrypt'
 import prisma from '../src/lib/prisma'
-import { addMax, liftCatalogue, logSession, setCue, type LogEntry } from '../src/services/weightlifting-records.service'
-import type { LiftBase, SetMark } from '../src/services/weightlifting.service'
+import { liftCatalogue, logToWrites, type LogEntry } from '../src/services/weightlifting-records.service'
+import {
+  estimatedDurationSeconds, maxCandidates, type LiftBase, type Max, type SetMark,
+} from '../src/services/weightlifting.service'
+import {
+  recomputeStrengthEstimates, recomputeUserFatigue, rescoreSession,
+} from '../src/services/fatigue-recompute.service'
 
 const EMAIL = 'demo@somatrack.app'
 const PASSWORD = 'Somatrack123'
@@ -561,21 +577,41 @@ async function main() {
   await prisma.userEquipment.createMany({ data: equipment.map((e) => ({ userId, equipmentId: e.id })), skipDuplicates: true })
   console.log('  ✔ user, profile, settings, weightlifting profile')
 
-  // 3. the maxes he tested before the block
+  // 3. the maxes he tested before the block, and his cues
   const tested = at(DAYS + 5, 12)
-  for (const base of Object.keys(START) as LiftBase[]) {
-    await addMax(userId, { base, weight: START[base], date: tested, source: 'tested' })
-  }
-  await setCue(userId, ids.get(L.snatch)!, 'Push the floor, stay over it')
-  await setCue(userId, ids.get(L.clean)!, 'Elbows fast')
-  await setCue(userId, ids.get(L.jerk)!, 'Dip straight, drive through the heels')
-  console.log('  ✔ tested maxes + 3 cues')
+  const maxRows = (Object.keys(START) as LiftBase[]).map((base) => ({
+    userId, base, weight: START[base], date: tested, source: 'tested',
+  }))
+  await prisma.liftCue.createMany({
+    data: [
+      [L.snatch, 'Push the floor, stay over it'],
+      [L.clean, 'Elbows fast'],
+      [L.jerk, 'Dip straight, drive through the heels'],
+    ].map(([name, cue]) => ({ userId, exerciseId: ids.get(name)!, cue })),
+  })
 
-  // 4. ninety days, oldest first, each logged the way the app logs it
-  const started = Date.now()
+  // 4. ninety days, oldest first, built in memory as logSession() stores them
+  const startOf = (exerciseId: string) => {
+    const lift = catalogue.get(exerciseId)!
+    return lift.style ? lift.start : null
+  }
+  const receiveOf = (exerciseId: string, receive: string | null) => {
+    const lift = catalogue.get(exerciseId)!
+    return lift.style ? (receive ?? lift.receive) : null
+  }
+
+  const sessions: { id: string; userId: string; dateTime: Date; duration: number; notes: string | null }[] = []
+  const exercises: {
+    id: string; sessionId: string; exerciseId: string; orderIndex: number; notes: string | null
+    liftFeel: string | null; liftMax: number | null; liftComplex?: { id: string; parts: { exerciseId: string; reps: number }[] }
+  }[] = []
+  const setRows: { id: string; workoutExerciseId: string; setNumber: number; setType: 'STRENGTH'; rpe: number }[] = []
+  const strengthRows: { setId: string; reps: number; weight: number }[] = []
+  const liftRows: { setId: string; madeReps: number; start: string | null; receive: string | null; missReason: string | null }[] = []
+  const bodyweights: { userId: string; type: 'WEIGHT'; value: number; measuredAt: Date; source: string }[] = []
   const newMaxes: string[] = []
-  let sets = 0
   let missed = 0
+
   for (let d = 0; d < DAYS; d++) {
     const daysAgo = DAYS - 1 - d
     const { entries, rpe, note } = buildDay(d)
@@ -584,25 +620,66 @@ async function main() {
     // Bodyweight on Monday mornings: drifting down half a kilo, with noise
     const bodyweight = d % 7 === 0 ? Math.round((81.4 - d * 0.006 + gauss() * 0.3) * 10) / 10 : null
 
-    const result = await logSession(userId, { dateTime, rpe, bodyweight, note, lifts: entries })
+    const sessionId = crypto.randomUUID()
+    const writes = logToWrites(entries, () => crypto.randomUUID())
+    const totalSets = entries.reduce((n, l) => n + l.rows.reduce((m, r) => m + r.sets, 0), 0)
+    sessions.push({ id: sessionId, userId, dateTime, duration: estimatedDurationSeconds(totalSets), notes: note })
+    if (bodyweight) bodyweights.push({ userId, type: 'WEIGHT', value: bodyweight, measuredAt: dateTime, source: 'weightlifting' })
+
+    const stored: { exerciseId: string; weight: number; madeReps: number; start: string | null; receive: string | null }[] = []
+    for (const [i, w] of writes.entries()) {
+      const workoutExerciseId = crypto.randomUUID()
+      exercises.push({
+        id: workoutExerciseId, sessionId, exerciseId: w.exerciseId, orderIndex: i + 1, notes: w.note,
+        liftFeel: w.feel, liftMax: w.maxKg, liftComplex: w.complex ?? undefined,
+      })
+      for (const [n, set] of w.sets.entries()) {
+        const setId = crypto.randomUUID()
+        const start = startOf(w.exerciseId)
+        const receive = receiveOf(w.exerciseId, set.receive)
+        setRows.push({ id: setId, workoutExerciseId, setNumber: n + 1, setType: 'STRENGTH', rpe })
+        strengthRows.push({ setId, reps: set.reps, weight: set.weight })
+        liftRows.push({ setId, madeReps: set.madeReps, start, receive, missReason: set.missReason })
+        stored.push({ exerciseId: w.exerciseId, weight: set.weight, madeReps: set.madeReps, start, receive })
+        if (set.madeReps < set.reps) missed++
+      }
+    }
 
     // "New max?" → yes, dated to the session
-    for (const c of result.maxCandidates) {
-      await addMax(userId, { base: c.base, weight: c.weight, date: dateTime, source: 'logged' })
+    const current = Object.fromEntries(
+      (Object.keys(maxes) as LiftBase[]).map((b) => [b, { weight: maxes[b], source: 'tested' } satisfies Max]),
+    )
+    for (const c of maxCandidates(stored, current, catalogue)) {
+      maxRows.push({ userId, base: c.base, weight: c.weight, date: dateTime, source: 'logged' })
       maxes[c.base] = c.weight
       newMaxes.push(`${isoDay(dateTime)}  ${c.base.padEnd(15)} ${c.previous} → ${c.weight} kg`)
     }
-    for (const en of entries) {
-      for (const r of en.rows) {
-        sets += r.sets
-        missed += r.marks.filter((m) => m.made < r.reps).length
-      }
-    }
-    if ((d + 1) % 15 === 0) console.log(`    … ${d + 1}/${DAYS} days (${Math.round((Date.now() - started) / 1000)} s)`)
   }
-  console.log(`  ✔ ${DAYS} sessions, ${sets} sets, ${missed} missed`)
 
-  // 5. what the demo opens on
+  // Parents before children; chunked to stay well under Postgres' parameter limit
+  const insert = async <T>(rows: T[], create: (data: T[]) => Promise<unknown>) => {
+    for (let i = 0; i < rows.length; i += 1000) await create(rows.slice(i, i + 1000))
+  }
+  await insert(sessions, (data) => prisma.workoutSession.createMany({ data }))
+  await insert(exercises, (data) => prisma.workoutExercise.createMany({ data }))
+  await insert(setRows, (data) => prisma.workoutSet.createMany({ data }))
+  await insert(strengthRows, (data) => prisma.setStrength.createMany({ data }))
+  await insert(liftRows, (data) => prisma.setLift.createMany({ data }))
+  await prisma.biometric.createMany({ data: bodyweights })
+  await prisma.liftMax.createMany({ data: maxRows })
+  console.log(`  ✔ ${sessions.length} sessions, ${setRows.length} sets, ${missed} missed, ${maxRows.length} maxes, 3 cues`)
+
+  // 5. score it: strength estimates first, so every session is scored against them
+  const started = Date.now()
+  await recomputeStrengthEstimates(userId, [...new Set(exercises.map((e) => e.exerciseId))])
+  for (let i = 0; i < sessions.length; i += 6) {
+    await Promise.all(sessions.slice(i, i + 6).map((s) => rescoreSession(userId, s.id)))
+    if ((i + 6) % 30 === 0) console.log(`    … scored ${i + 6}/${sessions.length} (${Math.round((Date.now() - started) / 1000)} s)`)
+  }
+  await recomputeUserFatigue(userId)
+  console.log(`  ✔ strength estimates, session scores and fatigue (${Math.round((Date.now() - started) / 1000)} s)`)
+
+  // 6. what the demo opens on
   console.log('\n── maxes he confirmed along the way ──')
   for (const line of newMaxes) console.log(`  ${line}`)
   console.log('\n── maxes now ──')

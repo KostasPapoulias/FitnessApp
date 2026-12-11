@@ -283,6 +283,13 @@ export const TrophyIcon = (props: IconProps) => (
   </Icon>
 )
 
+/** Enlarge: two corner arrows pointing out (open a chart full screen) */
+export const ExpandIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <Path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />
+  </Icon>
+)
+
 export const BarChartIcon = (props: IconProps) => (
   <Icon {...props}>
     <Path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />
@@ -436,5 +443,12 @@ export const StarFilledIcon = ({ className = 'w-4 h-4' }: IconProps) => (
 export const ChevronRightIcon = (props: IconProps) => (
   <Icon {...props}>
     <Polyline points="9 18 15 12 9 6" />
+  </Icon>
+)
+
+/** "‹": step back (the mirror of ChevronRightIcon) */
+export const ChevronLeftIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <Polyline points="15 18 9 12 15 6" />
   </Icon>
 )

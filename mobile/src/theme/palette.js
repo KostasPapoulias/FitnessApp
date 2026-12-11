@@ -39,6 +39,8 @@ const palette = {
     // Reps by intensity: <70%, 70–79, 80–89, 90%+ (light to strong)
     intensity: ['#1C3F38', '#1F6E5E', '#21A386', '#00D4AA'],
     miss: '#F0524F',
+    // A personal best on the lift charts (a ring around the set)
+    pr: '#F5C542',
   },
   light: {
     neutral: {
@@ -65,6 +67,7 @@ const palette = {
     feelText: { easy: '#FFFFFF', good: '#111111', solid: '#111111', hard: '#111111', max: '#111111' },
     intensity: ['#BFEDE2', '#6FD0B8', '#00A383', '#005C4A'],
     miss: '#C93A37',
+    pr: '#B7791F',
   },
 }
 

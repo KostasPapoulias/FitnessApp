@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { Experience, LiftBase, Max } from '../lib/weightlifting'
 import { exerciseService } from '../services/exercise.service'
 import {
-  MaxInput, OverviewSession, RecentSession, RecordInput, weightliftingService, WeightliftingSummary,
+  LiftHistory, MaxInput, OverviewSession, RecentSession, RecordInput, weightliftingService, WeightliftingSummary,
 } from '../services/weightlifting.service'
 import { Exercise } from '../types'
 
@@ -19,6 +19,14 @@ interface WeightliftingStore {
   recent: Record<string, RecentSession>
   /** The last 180 days of sessions (home, "copy last time"); null until loaded */
   overview: OverviewSession[] | null
+  /**
+   * Each lift's history, by exercise id, as last fetched. The lift screen
+   * loads it and the big chart (wl-chart) reads the same copy, so opening the
+   * chart doesn't wait on the network again.
+   */
+  histories: Record<string, LiftHistory>
+  /** Fetch one lift's history into `histories`; throws on failure */
+  loadHistory: (exerciseId: string) => Promise<void>
   loading: boolean
   error: boolean
   /** Summary and lifts, in parallel */
@@ -40,8 +48,14 @@ export const useWeightliftingStore = create<WeightliftingStore>((set) => ({
   lifts: [],
   recent: {},
   overview: null,
+  histories: {},
   loading: false,
   error: false,
+
+  loadHistory: async (exerciseId) => {
+    const history = await weightliftingService.getLiftHistory(exerciseId)
+    set((s) => ({ histories: { ...s.histories, [exerciseId]: history } }))
+  },
 
   loadAll: async () => {
     const overview = weightliftingService.getOverview().then((o) => set({ overview: o })).catch(() => {})
@@ -85,7 +99,7 @@ export const useWeightliftingStore = create<WeightliftingStore>((set) => ({
     set({ summary })
   },
 
-  reset: () => set({ summary: null, lifts: [], recent: {}, overview: null, loading: false, error: false }),
+  reset: () => set({ summary: null, lifts: [], recent: {}, overview: null, histories: {}, loading: false, error: false }),
 }))
 
 /** The max a lift's percentages refer to, or null. */

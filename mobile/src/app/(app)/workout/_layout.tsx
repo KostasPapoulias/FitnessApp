@@ -19,7 +19,8 @@ import { useThemeColors } from '../../../theme/useThemeColors'
  *   wl-brief     before you lift: bests and last logs (modal)
  *   wl-warmup-ref  a warm-up to glance at (modal)
  *   wl-setup     experience and records
- *   lift-history one lift over time: chart, intensity, bests, sessions
+ *   lift-history one lift over time: chart, week by week, 4 weeks vs 4, max steps, PRs, bests, sessions
+ *   wl-chart     that lift's chart, big (full-screen modal)
  *   wl-insights  technique vs strength, comfort zone, misses
  *   wl-meet      a mock meet: 3 + 3 attempts on the competition clock
  *
@@ -31,6 +32,12 @@ import { useThemeColors } from '../../../theme/useThemeColors'
  * Data doesn't travel through the URL: every screen reads useWorkoutStore,
  * so the stack only decides what's on screen. The live screens hide the header
  * and turn off swipe-back, so a stray swipe can't leave a running workout.
+ *
+ * Charts you drag across: from iOS 26 a sideways swipe anywhere on a screen
+ * goes back (react-native-screens turns `fullScreenGestureEnabled` on by
+ * default there). On lift-history that stole the chart scrub, so it's off
+ * there and the back swipe works from the edge only; wl-chart is a modal that
+ * closes with Done, so a scrub can never dismiss it.
  */
 export default function WorkoutStack() {
   const { t } = useT()
@@ -67,7 +74,8 @@ export default function WorkoutStack() {
       <Stack.Screen name="wl-brief" options={{ title: t('brief.title'), presentation: 'modal' }} />
       <Stack.Screen name="wl-warmup-ref" options={{ title: t('log.warmup'), presentation: 'modal' }} />
       <Stack.Screen name="wl-setup" options={{ title: t('wl.setupHeader') }} />
-      <Stack.Screen name="lift-history" options={{ title: '' }} />
+      <Stack.Screen name="lift-history" options={{ title: '', fullScreenGestureEnabled: false }} />
+      <Stack.Screen name="wl-chart" options={{ title: '', presentation: 'fullScreenModal', gestureEnabled: false }} />
       <Stack.Screen name="wl-insights" options={{ title: t('ins.title') }} />
       <Stack.Screen name="wl-meet" options={{ title: t('meet.title'), gestureEnabled: false }} />
       <Stack.Screen name="plan" options={{ title: t('plan.title') }} />
