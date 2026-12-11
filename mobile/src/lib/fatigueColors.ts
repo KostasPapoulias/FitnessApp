@@ -14,6 +14,14 @@ import { FatigueStatus } from '../types'
 export const fatigueBand = (level: number): FatigueStatus =>
   level >= 70 ? 'high' : level >= 35 ? 'moderate' : 'recovered'
 
+/** Readiness (0–100) as a text colour class: ≥70 green, ≥40 yellow, else red. Written out so Tailwind finds the classes. */
+export const readinessTone = (score: number) =>
+  score >= 70 ? 'text-brand-green' : score >= 40 ? 'text-brand-yellow' : 'text-brand-red'
+
+/** The same, as a background (a status dot) */
+export const readinessDot = (score: number) =>
+  score >= 70 ? 'bg-brand-green' : score >= 40 ? 'bg-brand-yellow' : 'bg-brand-red'
+
 /** A hex colour with an alpha, e.g. withAlpha('#F0524F', 0.2) for a tinted background. */
 export const withAlpha = (hex: string, alpha: number) =>
   hex + Math.round(alpha * 255).toString(16).padStart(2, '0')

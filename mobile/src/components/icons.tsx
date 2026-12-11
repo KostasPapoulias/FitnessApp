@@ -367,6 +367,20 @@ export const MessageIcon = (props: IconProps) => (
   </Icon>
 )
 
+/** A paper plane: send a message (the web drew it inline in AIChat) */
+export const SendIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <Path d="M22 2 11 13" />
+    <Path d="M22 2 15 22l-4-9-9-4 20-7z" />
+  </Icon>
+)
+
+export const PlusIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <Path d="M12 5v14M5 12h14" />
+  </Icon>
+)
+
 export const SmartphoneIcon = (props: IconProps) => (
   <Icon {...props}>
     <Rect x="6" y="2" width="12" height="20" rx="2.5" />

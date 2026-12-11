@@ -13,6 +13,7 @@ import { Screen } from '../../../components/Screen'
 import { RowDivider, SettingsCard, SettingsRow } from '../../../components/SettingsRow'
 import { ThemePicker } from '../../../components/ThemePicker'
 import { LANGUAGE_NAMES, LOCALES, MessageKey, useT } from '../../../i18n'
+import { readinessTone } from '../../../lib/fatigueColors'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { shareExportPdf } from '../../../lib/exportReport'
 import { cmToFeetInches, kgToLb } from '../../../services/onboarding.service'
@@ -102,7 +103,6 @@ export default function Profile() {
   const volume = data?.stats.totalVolume ?? 0
   const volumeText = volume >= 1000 ? `${num(volume / 1000)}t` : `${Math.round(volume)}kg`
 
-  const readinessTone = readiness >= 70 ? 'text-brand-green' : readiness >= 40 ? 'text-brand-yellow' : 'text-brand-red'
   const saveSettings = useProfileStore.getState().saveSettings
 
   const onExport = async () => {
@@ -184,7 +184,7 @@ export default function Profile() {
       {/* Today's readiness */}
       <Card title={t('profile.todaysReadiness')}>
         <View className="flex-row gap-2">
-          <StatCard value={`${readiness}%`} label={t('profile.statReadiness')} tone={readinessTone} />
+          <StatCard value={`${readiness}%`} label={t('profile.statReadiness')} tone={readinessTone(readiness)} />
           <StatCard value={today?.hrv ? String(Math.round(today.hrv)) : '—'} label={t('profile.statHrv')} tone="text-brand-orange" />
         </View>
       </Card>
