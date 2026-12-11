@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { Experience, LiftBase, Max } from '../lib/weightlifting'
 import { exerciseService } from '../services/exercise.service'
 import {
-  LiftHistory, MaxInput, OverviewSession, RecentSession, RecordInput, weightliftingService, WeightliftingSummary,
+  ListState, LiftHistory, MaxInput, OverviewSession, RecentSession, RecordInput, weightliftingService, WeightliftingSummary,
 } from '../services/weightlifting.service'
 import { Exercise } from '../types'
 
@@ -40,8 +40,17 @@ interface WeightliftingStore {
   /** Set a max (throws on failure); the summary is replaced by the server's */
   addMax: (input: MaxInput) => Promise<void>
   deleteMax: (id: string) => Promise<void>
+  /**
+   * Hide / add / reset a lift in your list. Shown at once (optimistic), then
+   * replaced by the server's summary; on failure it's reloaded and this throws.
+   * Adding or removing an exercise also refetches `lifts`, which it joins.
+   */
+  setListState: (exercise: Exercise, state: ListState) => Promise<void>
   reset: () => void
 }
+
+/** Counts setListState calls, so a late answer can't overwrite a newer one */
+let listSeq = 0
 
 export const useWeightliftingStore = create<WeightliftingStore>((set) => ({
   summary: null,
@@ -70,6 +79,35 @@ export const useWeightliftingStore = create<WeightliftingStore>((set) => ({
   deleteMax: async (id) => {
     const summary = await weightliftingService.deleteMax(id)
     set({ summary })
+  },
+
+  setListState: async (exercise, state) => {
+    const before = useWeightliftingStore.getState()
+    const list = before.summary?.list ?? { hidden: [], added: [] }
+    const id = exercise.id
+    const next = {
+      hidden: state === 'hidden' ? [...list.hidden.filter((x) => x !== id), id] : list.hidden.filter((x) => x !== id),
+      added: state === 'added' ? [...list.added.filter((x) => x !== id), id] : list.added.filter((x) => x !== id),
+    }
+    const touchesLifts = state === 'added' || list.added.includes(id)
+    set({
+      summary: before.summary ? { ...before.summary, list: next } : before.summary,
+      // An added exercise shows in the picker straight away
+      lifts: state === 'added' && !before.lifts.some((l) => l.id === id) ? [...before.lifts, exercise] : before.lifts,
+    })
+    // Toggles can overlap (a quick double tap, "show all"): answers may arrive
+    // out of order, so only the newest one is applied
+    const seq = ++listSeq
+    try {
+      const summary = await weightliftingService.setListState(id, state)
+      if (seq === listSeq) set({ summary })
+      if (touchesLifts) set({ lifts: await exerciseService.getLifts() })
+    } catch (e) {
+      // Other changes may be in flight, so rather than undo just this one,
+      // read back what the server has
+      void useWeightliftingStore.getState().load()
+      throw e
+    }
   },
 
   loadRecent: async (exerciseIds) => {

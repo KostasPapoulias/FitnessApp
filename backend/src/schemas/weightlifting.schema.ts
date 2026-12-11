@@ -20,6 +20,11 @@ export const saveWeightliftingProfileSchema = z.object({
   records: z.array(recordInput).max(40),
 })
 
+/** The athlete's list: hide a catalogue lift, add another exercise, or back to default */
+export const liftListSchema = z.object({
+  state: z.enum(['hidden', 'added', 'default']),
+})
+
 /** A lift's cue: a short reminder, or empty to remove it */
 export const cueSchema = z.object({
   cue: z.string().max(120),

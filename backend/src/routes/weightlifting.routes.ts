@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { verifyToken } from '../middleware/auth.middleware'
 import {
   deleteMax, getHistory, getInsightsHandler, getOverviewHandler, getRecent, getSummary, postLog, postMax, putCue,
-  saveProfile,
+  putListItem, saveProfile,
 } from '../controllers/weightlifting.controller'
 
 const router = Router()
@@ -68,6 +68,14 @@ router.delete('/maxes/:id', deleteMax)
  * @returns comfort zone per competition lift, and miss patterns
  */
 router.get('/insights', getInsightsHandler)
+
+/**
+ * @route PUT /api/weightlifting/list/:exerciseId
+ * @protected
+ * @body { state: 'hidden' | 'added' | 'default' } — hide a catalogue lift, add a strength exercise, or reset
+ * @returns the updated summary (its `list` has the hidden and added ids)
+ */
+router.put('/list/:exerciseId', putListItem)
 
 /**
  * @route PUT /api/weightlifting/lifts/:exerciseId/cue

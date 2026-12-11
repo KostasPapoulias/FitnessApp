@@ -2,13 +2,13 @@ import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native'
 import { ExpandIcon } from '../../../components/icons'
-import { FeelChip, MissCross, Segmented, StatTile } from '../../../components/lifting/bits'
+import { FeelChip, MissBadge, MissCross, PrBadge, Segmented, StatTile } from '../../../components/lifting/bits'
 import { LiftChart } from '../../../components/lifting/charts'
 import { MaxTimeline, PeriodCompare, PrList, SessionCallout, WeekPanel } from '../../../components/lifting/LiftProgress'
 import { useLiftHistory } from '../../../components/lifting/useLiftHistory'
 import { useT } from '../../../i18n'
 import {
-  detailStats, fmtTonnage, historyLine, historyLinePct, inRange, Range, RANGES, sessionMax, sessionNumbers,
+  detailStats, historyLine, historyLinePct, inRange, Range, RANGES, sessionMax, sessionNumbers,
 } from '../../../lib/liftStats'
 import { FEEL_LABEL, liftName, MAX_NAME, Receive, RECEIVE_LABEL } from '../../../lib/weightlifting'
 import { LiftHistory, weightliftingService } from '../../../services/weightlifting.service'
@@ -19,7 +19,7 @@ import { useThemeColors } from '../../../theme/useThemeColors'
  * One lift over time. The chart shows every session's sets against the max
  * at the time (kg or %): tap a session to see it, drag across to scrub, hold
  * or tap ⤢ for the big chart (wl-chart). Then week by week (reps by
- * intensity, tonnage, average intensity, top set), the last 4 weeks against
+ * intensity, average intensity, top set), the last 4 weeks against
  * the 4 before, how the max grew, the PRs, make rate and feel, bests per rep
  * count, every session, and your cue for the lift.
  *
@@ -29,7 +29,7 @@ import { useThemeColors } from '../../../theme/useThemeColors'
  * off in workout/_layout.tsx for the same reason (edge swipe still works).
  */
 export default function LiftDetail() {
-  const { t, intl, num } = useT()
+  const { t, intl } = useT()
   const colors = useThemeColors()
   const { exerciseId, name } = useLocalSearchParams<{ exerciseId: string; name?: string }>()
   const { exercise, data, error, reload, ref, max, currentMax, maxHistory } = useLiftHistory(exerciseId)
@@ -204,35 +204,27 @@ export default function LiftDetail() {
                   <Pressable
                     key={s.sessionId}
                     onPress={() => pickSession(s.sessionId)}
-                    className={`flex-row items-center gap-3 px-4 py-3 active:opacity-60 ${i > 0 ? 'border-t border-dark-600' : ''}`}
+                    className={`px-4 py-3 active:opacity-60 ${i > 0 ? 'border-t border-dark-600' : ''}`}
                   >
-                    <View className="min-w-0 flex-1">
-                      <View className="flex-row items-baseline justify-between">
-                        <Text className="text-[17px] font-semibold text-dark-100">
-                          {new Date(s.date).toLocaleDateString(intl, { weekday: 'short', day: 'numeric', month: 'short' })}
+                    <View className="flex-row items-baseline justify-between gap-3">
+                      <Text className="text-[16px] font-semibold text-dark-100">
+                        {new Date(s.date).toLocaleDateString(intl, { weekday: 'short', day: 'numeric', month: 'short' })}
+                      </Text>
+                      <Text className="text-[16px] font-bold text-dark-100" style={{ fontVariant: ['tabular-nums'] }}>
+                        {pct && n.topPct != null ? `${n.topPct}%` : `${n.top.weight}×${n.top.reps}`}
+                        <Text className="text-[13px] font-normal text-dark-300">
+                          {pct ? `  ${n.top.weight}×${n.top.reps}` : n.topPct != null ? `  ${n.topPct}%` : ''}
                         </Text>
-                        <Text className="text-[15px] font-semibold text-dark-100">
-                          {pct && n.topPct != null ? `${n.topPct}%` : `${n.top.weight}×${n.top.reps}`}
-                          <Text className="text-[13px] font-normal text-dark-300">
-                            {pct ? `  ${n.top.weight}×${n.top.reps}` : n.topPct != null ? `  ${n.topPct}%` : ''}
-                          </Text>
-                        </Text>
-                      </View>
-                      <Text numberOfLines={1} className="mt-0.5 text-sm text-dark-300">{pct ? historyLinePct(s.sets, max) : historyLine(s.sets)}</Text>
-                      <View className="mt-1 flex-row items-center gap-2">
-                        <Text className="text-[12px] text-dark-300">
-                          {t('chart.liftsN', { n: n.reps })} · {fmtTonnage(n.tonnage, num)}{n.avgPct != null ? ` · ${t('chart.avgPct', { n: n.avgPct })}` : ''}
-                        </Text>
-                        {n.prs.length > 0 && <Text className="text-[12px] font-bold" style={{ color: colors.pr }}>PR</Text>}
-                        {n.missed > 0 && (
-                          <View className="flex-row items-center gap-0.5">
-                            <MissCross size={9} />
-                            <Text className="text-[12px]" style={{ color: colors.miss }}>{n.missed}</Text>
-                          </View>
-                        )}
-                      </View>
+                      </Text>
                     </View>
-                    {s.feel && <FeelChip feel={s.feel} />}
+                    <Text numberOfLines={1} className="mt-0.5 text-[13px] text-dark-300">{pct ? historyLinePct(s.sets, max) : historyLine(s.sets)}</Text>
+                    <View className="mt-1.5 flex-row items-center gap-1.5">
+                      {n.avgPct != null && <Text className="mr-0.5 text-[12px] text-dark-300">{t('chart.avgPct', { n: n.avgPct })}</Text>}
+                      {n.prs.length > 0 && <PrBadge />}
+                      {n.missed > 0 && <MissBadge count={n.missed} />}
+                      <View className="flex-1" />
+                      {s.feel && <FeelChip feel={s.feel} />}
+                    </View>
                   </Pressable>
                 )
               })}
@@ -263,28 +255,38 @@ function BestLine({ bests }: { bests: LiftHistory['bests'] }) {
   )
 }
 
+/** Two short lines: the top set's colour is how it felt; then the marks */
 function Legend() {
   const { t } = useT()
   const colors = useThemeColors()
   return (
-    <View className="mt-2.5 flex-row flex-wrap items-center gap-x-3 gap-y-1.5 px-1">
-      {(Object.keys(FEEL_LABEL) as (keyof typeof FEEL_LABEL)[]).map((f) => (
-        <View key={f} className="flex-row items-center gap-1">
-          <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colors.feel[f] }} />
-          <Text className="text-xs text-dark-300">{t(FEEL_LABEL[f])}</Text>
+    <View className="mt-2.5 gap-1.5 px-1">
+      <View className="flex-row flex-wrap items-center gap-x-2.5 gap-y-1">
+        <Text className="text-xs text-dark-300">{t('detail.topSetFeel')}</Text>
+        {(Object.keys(FEEL_LABEL) as (keyof typeof FEEL_LABEL)[]).map((f) => (
+          <View key={f} className="flex-row items-center gap-1">
+            <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colors.feel[f] }} />
+            <Text className="text-xs text-dark-300">{t(FEEL_LABEL[f])}</Text>
+          </View>
+        ))}
+      </View>
+      <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
+        <View className="flex-row items-center gap-1">
+          <View className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: colors.neutral[400] }} />
+          <Text className="text-xs text-dark-300">{t('detail.otherSets')}</Text>
         </View>
-      ))}
-      <View className="flex-row items-center gap-1">
-        <MissCross size={9} />
-        <Text className="text-xs text-dark-300">{t('detail.miss')}</Text>
-      </View>
-      <View className="flex-row items-center gap-1">
-        <View className="h-3 w-3 rounded-full border-2" style={{ borderColor: colors.pr }} />
-        <Text className="text-xs text-dark-300">PR</Text>
-      </View>
-      <View className="flex-row items-center gap-1">
-        <View className="h-0.5 w-3 bg-brand-teal" />
-        <Text className="text-xs text-dark-300">max</Text>
+        <View className="flex-row items-center gap-1">
+          <View className="h-3 w-3 rounded-full border-2" style={{ borderColor: colors.pr }} />
+          <Text className="text-xs text-dark-300">PR</Text>
+        </View>
+        <View className="flex-row items-center gap-1">
+          <MissCross size={9} />
+          <Text className="text-xs text-dark-300">{t('detail.miss')}</Text>
+        </View>
+        <View className="flex-row items-center gap-1">
+          <View className="h-0.5 w-3 bg-brand-teal" />
+          <Text className="text-xs text-dark-300">max</Text>
+        </View>
       </View>
     </View>
   )

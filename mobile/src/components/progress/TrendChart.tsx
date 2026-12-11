@@ -1,4 +1,4 @@
-import { ReactNode, useId, useMemo, useState } from 'react'
+import { ReactNode, useId, useMemo, useRef, useState } from 'react'
 import { GestureResponderEvent, Pressable, ScrollView, Text, View } from 'react-native'
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg'
 import { useT } from '../../i18n'
@@ -61,7 +61,18 @@ interface Props {
   empty?: ReactNode
   /** Hint shown when there is exactly one point. */
   singleHint?: string
+  /**
+   * A tap on the plot (a touch that barely moves and lets go quickly). A drag
+   * still scrubs; only a tap calls this, e.g. to open a detail screen.
+   */
+  onPress?: () => void
+  /** Hide the "Show all values" list under the plot. */
+  hideValues?: boolean
 }
+
+/** A touch that moves less than this (px) and lifts within TAP_MS is a tap */
+const TAP_SLOP = 8
+const TAP_MS = 350
 
 const fmtDate = (iso: string, intl: string) =>
   new Date(iso).toLocaleDateString(intl, { day: 'numeric', month: 'short' })
@@ -80,6 +91,8 @@ export function TrendChart({
   valueHeader,
   empty,
   singleHint,
+  onPress,
+  hideValues,
 }: Props) {
   const { t, intl } = useT()
   const { neutral, teal } = useThemeColors()
@@ -90,6 +103,9 @@ export function TrendChart({
   const [width, setWidth] = useState(0)
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const [showList, setShowList] = useState(false)
+  // Where and when the touch started, to tell a tap from a scrub. A ref, not
+  // state: changing it shouldn't re-render
+  const touchStart = useRef<{ x: number; at: number; moved: boolean } | null>(null)
 
   // A gradient is referenced by id, so each chart needs its own. useId gives a
   // stable unique id; SVG ids can't contain its ":" characters.
@@ -169,6 +185,22 @@ export function TrendChart({
   const lastCoord = geometry?.coords[geometry.coords.length - 1]
   const clearActive = () => setActiveIndex(null)
 
+  const onGrant = (e: GestureResponderEvent) => {
+    touchStart.current = { x: e.nativeEvent.pageX, at: Date.now(), moved: false }
+    scrub(e)
+  }
+  const onMove = (e: GestureResponderEvent) => {
+    const start = touchStart.current
+    if (start && Math.abs(e.nativeEvent.pageX - start.x) > TAP_SLOP) start.moved = true
+    scrub(e)
+  }
+  const onRelease = () => {
+    const start = touchStart.current
+    touchStart.current = null
+    clearActive()
+    if (onPress && start && !start.moved && Date.now() - start.at < TAP_MS) onPress()
+  }
+
   return (
     <>
       <View
@@ -176,9 +208,12 @@ export function TrendChart({
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         // Touch handling: claim the touch, follow it, let go on release
         onStartShouldSetResponder={() => true}
-        onResponderGrant={scrub}
-        onResponderMove={scrub}
-        onResponderRelease={clearActive}
+        onResponderGrant={onGrant}
+        onResponderMove={onMove}
+        onResponderRelease={onRelease}
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityHint={onPress ? t('progress.chartA11y') : undefined}
+        onAccessibilityTap={onPress}
         // The ScrollView took over (a vertical swipe): drop the tooltip
         onResponderTerminate={clearActive}
       >
@@ -264,15 +299,15 @@ export function TrendChart({
         )}
       </View>
 
-      <Pressable onPress={() => setShowList((v) => !v)} className="px-4 py-2 active:bg-dark-700">
+      {!hideValues && <Pressable onPress={() => setShowList((v) => !v)} className="px-4 py-2 active:bg-dark-700">
         <Text className="text-xs text-dark-400">
           {showList ? t('chart.hideValues') : t('chart.showValues', { count: points.length })}
         </Text>
-      </Pressable>
+      </Pressable>}
 
       {/* Every value, newest first. Its own small scroll area: nestedScrollEnabled
           lets it scroll inside the page's ScrollView on Android (iOS does it anyway) */}
-      {showList && (
+      {showList && !hideValues && (
         <ScrollView nestedScrollEnabled className="max-h-48 px-4 pb-3">
           <View className="flex-row justify-between py-1">
             <Text className="text-xs text-dark-400">{t('chart.date')}</Text>

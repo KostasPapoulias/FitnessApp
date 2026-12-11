@@ -166,7 +166,8 @@ export const sessionMax = (s: HistorySession, current: number | null) => s.maxKg
  *   avgPct   average intensity: the mean weight of every rep tried, as % of
  *            the max (warm-ups included, so it's the whole session's load)
  *   reps     lifts tried (NL, "number of lifts"); made of them
- *   tonnage  kg × reps made
+ *   heavy    lifts at ≥ 80% (how weightlifters count heavy work; kg × reps
+ *            tonnage isn't used: it rewards light volume, not the lifts)
  *   prs      the bests this session set, heaviest per rep count and receive
  *            (a snatch caught in power is its own best, so it says so)
  */
@@ -178,7 +179,7 @@ export interface SessionNumbers {
   reps: number
   made: number
   missed: number
-  tonnage: number
+  heavy: number
   prs: { reps: number; weight: number; previous: number | null; receive: string | null }[]
 }
 
@@ -188,15 +189,15 @@ export function sessionNumbers(s: HistorySession, current: number | null): Sessi
   let reps = 0
   let made = 0
   let missed = 0
-  let tonnage = 0
+  let heavy = 0
   let kgReps = 0
   const prs = new Map<string, SessionNumbers['prs'][number]>()
   for (const set of s.sets) {
     reps += set.reps
     made += set.madeReps
     if (set.madeReps < set.reps) missed++
-    tonnage += set.weight * set.madeReps
     kgReps += set.weight * set.reps
+    if (max && set.weight / max >= 0.8) heavy += set.reps
     for (const pr of set.prs ?? []) {
       const key = `${pr.reps}|${set.receive ?? ''}`
       const had = prs.get(key)
@@ -213,7 +214,7 @@ export function sessionNumbers(s: HistorySession, current: number | null): Sessi
     reps,
     made,
     missed,
-    tonnage: Math.round(tonnage),
+    heavy,
     prs: [...prs.values()].sort((a, b) => a.reps - b.reps),
   }
 }
@@ -226,7 +227,8 @@ export interface WeekNumbers {
   /** Reps in four bands of the max: <70, 70–79, 80–89, 90+ */
   bands: [number, number, number, number]
   reps: number
-  tonnage: number
+  /** Reps at ≥ 80% */
+  heavyReps: number
   /** Rep-weighted average intensity, % (null without a max) */
   avgPct: number | null
   /** The week's heaviest made set, kg and % */
@@ -243,13 +245,12 @@ export function weeklyNumbers(sessions: HistorySession[], current: number | null
     const max = sessionMax(s, current)
     const key = weekStart(new Date(s.date)).getTime()
     const w = weeks.get(key) ?? {
-      week: key, sessions: 0, bands: [0, 0, 0, 0] as WeekNumbers['bands'], reps: 0, tonnage: 0,
+      week: key, sessions: 0, bands: [0, 0, 0, 0] as WeekNumbers['bands'], reps: 0, heavyReps: 0,
       avgPct: null, topKg: null, topPct: null, heavy: { made: 0, tried: 0 }, pctReps: 0, pctSum: 0,
     }
     w.sessions++
     for (const set of s.sets) {
       w.reps += set.reps
-      w.tonnage += set.weight * set.madeReps
       if (set.madeReps > 0 && (w.topKg == null || set.weight > w.topKg)) {
         w.topKg = set.weight
         w.topPct = max ? Math.round((set.weight / max) * 100) : null
@@ -259,6 +260,7 @@ export function weeklyNumbers(sessions: HistorySession[], current: number | null
       w.bands[pct < 70 ? 0 : pct < 80 ? 1 : pct < 90 ? 2 : 3] += set.reps
       w.pctReps += set.reps
       w.pctSum += pct * set.reps
+      if (pct >= 80) w.heavyReps += set.reps
       if (pct >= 85) {
         w.heavy.tried += set.reps
         w.heavy.made += set.madeReps
@@ -274,10 +276,10 @@ export function weeklyNumbers(sessions: HistorySession[], current: number | null
     const hit = keys.find((x) => Math.abs(x - k) < DAY)
     if (hit != null) {
       const { pctReps, pctSum, ...w } = weeks.get(hit)!
-      out.push({ ...w, tonnage: Math.round(w.tonnage), avgPct: pctReps ? Math.round(pctSum / pctReps) : null })
+      out.push({ ...w, avgPct: pctReps ? Math.round(pctSum / pctReps) : null })
     } else if (k < keys[keys.length - 1]) {
       out.push({
-        week: k, sessions: 0, bands: [0, 0, 0, 0], reps: 0, tonnage: 0, avgPct: null, topKg: null, topPct: null,
+        week: k, sessions: 0, bands: [0, 0, 0, 0], reps: 0, heavyReps: 0, avgPct: null, topKg: null, topPct: null,
         heavy: { made: 0, tried: 0 },
       })
     }
@@ -287,14 +289,14 @@ export function weeklyNumbers(sessions: HistorySession[], current: number | null
 
 /**
  * The last 4 weeks against the 4 before: is the lift going up? Heaviest
- * made set, average intensity, reps, tonnage, make rate at ≥ 85%, sessions.
+ * made set, average intensity, lifts, lifts at ≥ 80%, make rate at ≥ 85%, sessions.
  */
 export interface PeriodNumbers {
   sessions: number
   topKg: number | null
   avgPct: number | null
   reps: number
-  tonnage: number
+  heavyReps: number
   makeRate: number | null
 }
 
@@ -303,7 +305,7 @@ export function comparePeriods(sessions: HistorySession[], current: number | nul
   const period = (from: number, to: number): PeriodNumbers => {
     let topKg: number | null = null
     let reps = 0
-    let tonnage = 0
+    let heavyReps = 0
     let pctReps = 0
     let pctSum = 0
     let tried = 0
@@ -316,12 +318,12 @@ export function comparePeriods(sessions: HistorySession[], current: number | nul
       const max = sessionMax(s, current)
       for (const set of s.sets) {
         reps += set.reps
-        tonnage += set.weight * set.madeReps
         if (set.madeReps > 0 && (topKg == null || set.weight > topKg)) topKg = set.weight
         if (!max) continue
         const pct = (set.weight / max) * 100
         pctReps += set.reps
         pctSum += pct * set.reps
+        if (pct >= 80) heavyReps += set.reps
         if (pct >= 85) {
           tried += set.reps
           made += set.madeReps
@@ -333,7 +335,7 @@ export function comparePeriods(sessions: HistorySession[], current: number | nul
       topKg,
       avgPct: pctReps ? Math.round(pctSum / pctReps) : null,
       reps,
-      tonnage: Math.round(tonnage),
+      heavyReps,
       makeRate: tried ? Math.round((made / tried) * 100) : null,
     }
   }
@@ -435,7 +437,3 @@ export const historyLinePct = (sets: { weight: number; reps: number }[], max: nu
         })
         .join(' · ')
     : historyLine(sets)
-
-/** "1.2 t" from 1 240 kg; under a tonne stays in kg. `num` formats the decimal (7,5 in Greek). */
-export const fmtTonnage = (kg: number, num: (v: number, digits: number) => string = (v, d) => v.toFixed(d)) =>
-  kg >= 1000 ? `${num(kg / 1000, kg >= 10000 ? 0 : 1)} t` : `${Math.round(kg)} kg`

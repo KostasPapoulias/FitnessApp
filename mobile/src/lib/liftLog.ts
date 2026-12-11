@@ -220,14 +220,11 @@ export interface LogStats {
   heavy: number
   /** Average % over reps that have a max */
   avgIntensity: number | null
-  /** kg moved: weight × reps */
-  tonnage: number
 }
 
 export function logStats(lifts: LogLift[], maxOf: (l: LogLift) => number | null): LogStats {
   let reps = 0
   let heavy = 0
-  let tonnage = 0
   let pctSum = 0
   let pctReps = 0
   for (const l of lifts) {
@@ -235,7 +232,6 @@ export function logStats(lifts: LogLift[], maxOf: (l: LogLift) => number | null)
     for (const r of l.rows) {
       const n = repsPerSet(l, r) * r.sets
       reps += n
-      tonnage += n * r.weight
       if (max) {
         const pct = (r.weight / max) * 100
         pctSum += pct * n
@@ -249,7 +245,6 @@ export function logStats(lifts: LogLift[], maxOf: (l: LogLift) => number | null)
     reps,
     heavy,
     avgIntensity: pctReps > 0 ? Math.round(pctSum / pctReps) : null,
-    tonnage: Math.round(tonnage),
   }
 }
 

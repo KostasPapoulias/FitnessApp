@@ -22,7 +22,12 @@ export interface WeightliftingSummary {
   records: { exerciseId: string; variant: string; reps: number; weight: number; achievedAt: string | null }[]
   /** Your cue per lift, by exercise id */
   cues: Record<string, string>
+  /** Your own list: catalogue lifts you hid, other exercises you added (ids) */
+  list?: { hidden: string[]; added: string[] }
 }
+
+/** How a lift sits in your list: 'default' puts it back as the catalogue has it */
+export type ListState = 'hidden' | 'added' | 'default'
 
 export interface Insights {
   days: number
@@ -199,6 +204,12 @@ export const weightliftingService = {
   getRecent: async (exerciseIds: string[]): Promise<RecentSession[]> => {
     if (exerciseIds.length === 0) return []
     const res = await api.get('/weightlifting/recent', { params: { ids: exerciseIds.join(',') } })
+    return res.data.data
+  },
+
+  /** Hide a catalogue lift, add another strength exercise, or reset; answers with the summary */
+  setListState: async (exerciseId: string, state: ListState): Promise<WeightliftingSummary> => {
+    const res = await api.put(`/weightlifting/list/${exerciseId}`, { state })
     return res.data.data
   },
 

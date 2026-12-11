@@ -42,6 +42,7 @@ model User {
   favoriteExercises     FavoriteExercise[]
   liftRecords           LiftRecord[]
   liftCues              LiftCue[]
+  liftList              LiftListItem[]
   liftMaxes             LiftMax[]
   weightliftingProfile  WeightliftingProfile?
 }
@@ -354,6 +355,7 @@ model Exercise {
   favoritedBy         FavoriteExercise[]
   liftRecords         LiftRecord[]
   liftCues            LiftCue[]
+  liftList            LiftListItem[]
 
   @@unique([name])
 }
@@ -613,6 +615,22 @@ model LiftCue {
 /// A max the athlete set for a base (SNATCH, CLEAN, …), dated. The latest one
 /// is the max percentages use; older ones are its history. Without any, the
 /// max comes from logged bests and records (see knownMaxes).
+/// The athlete's own weightlifting list, on top of the catalogue's lifts:
+/// 'hidden' keeps a catalogue lift out of the picker and the home (its
+/// history stays), 'added' brings in another strength exercise to log as a
+/// lift (its % reads from its own max). No row: the lift is as the catalogue has it.
+model LiftListItem {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  /// 'hidden' | 'added'
+  state      String
+  createdAt  DateTime @default(now())
+
+  @@id([userId, exerciseId])
+}
+
 model LiftMax {
   id        String   @id @default(uuid())
   userId    String

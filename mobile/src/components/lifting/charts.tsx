@@ -294,7 +294,8 @@ export function LiftChart({
               </Text>
               <Text numberOfLines={1} className="text-[11px] text-dark-300">
                 {selN.max ? `max ${selN.max} · ` : ''}{t('chart.liftsN', { n: selN.reps })}{selN.avgPct != null ? ` · ${t('chart.avgPct', { n: selN.avgPct })}` : ''}
-                {selN.missed ? ` · ✕${selN.missed}` : ''}{selN.prs.length ? ' · PR' : ''}
+                {selN.prs.length ? <Text className="font-bold" style={{ color: colors.pr }}>  PR</Text> : null}
+                {selN.missed ? <Text className="font-semibold" style={{ color: colors.miss }}>  ✕ {selN.missed}</Text> : null}
               </Text>
             </View>
           )}
@@ -304,12 +305,12 @@ export function LiftChart({
   )
 }
 
-export type WeekMetric = 'reps' | 'tonnage' | 'avgPct' | 'top'
+export type WeekMetric = 'reps' | 'avgPct' | 'top'
 
 /**
  * One bar (or point) per week. reps: stacked by band of the max (<70, 70–79,
- * 80–89, 90+); tonnage: kg lifted; avgPct and top: a line, since they're
- * levels rather than amounts. Tap or scrub to pick a week.
+ * 80–89, 90+); avgPct and top: a line, since they're levels rather than
+ * amounts. Tap or scrub to pick a week.
  */
 export function WeekChart({
   weeks, metric, mode, selected, onSelect, height = 130, onScrubChange,
@@ -341,7 +342,6 @@ export function WeekChart({
 
   const levelOf = (w: WeekNumbers) => (metric === 'avgPct' ? w.avgPct : mode === 'pct' ? w.topPct : w.topKg)
   const isLine = metric === 'avgPct' || metric === 'top'
-  const amount = (w: WeekNumbers) => (metric === 'tonnage' ? w.tonnage : w.reps)
 
   let lo = 0
   let ceiling = 10
@@ -350,13 +350,10 @@ export function WeekChart({
     lo = vals.length ? Math.floor((Math.min(...vals) - 3) / 5) * 5 : 0
     ceiling = vals.length ? Math.ceil((Math.max(...vals) + 3) / 5) * 5 : 100
   } else {
-    const top = Math.max(1, ...weeks.map(amount))
-    const step = metric === 'tonnage' ? (top > 5000 ? 2000 : 500) : 10
-    ceiling = Math.ceil(top / step) * step
+    ceiling = Math.ceil(Math.max(1, ...weeks.map((w) => w.reps)) / 10) * 10
   }
   const yv = (v: number) => H - 4 - ((v - lo) / Math.max(1, ceiling - lo)) * (H - 10)
   const axis = isLine ? [lo, Math.round((lo + ceiling) / 2), ceiling] : [0, ceiling / 2, ceiling]
-  const fmtAxis = (v: number) => (metric === 'tonnage' ? (v >= 1000 ? `${Math.round(v / 100) / 10}t` : `${v}`) : `${v}`)
   const label = (w: number) => new Date(w).toLocaleDateString(intl, { day: 'numeric', month: 'short' })
   const linePts = weeks.flatMap((w, i) => {
     const v = levelOf(w)
@@ -376,9 +373,6 @@ export function WeekChart({
             )}
             {!isLine && weeks.map((w, i) => {
               const x0 = cx(i) - barW / 2
-              if (metric === 'tonnage') {
-                return w.tonnage > 0 ? <Rect key={i} x={x0} y={yv(w.tonnage)} width={barW} height={H - 4 - yv(w.tonnage)} fill={colors.teal} rx={2} /> : null
-              }
               // Reps without a max can't be banded: one plain bar
               const banded = w.bands.reduce((a, b) => a + b, 0)
               if (banded === 0 && w.reps > 0) {
@@ -400,7 +394,7 @@ export function WeekChart({
           </Svg>
           {axis.map((v) => (
             <Text key={v} className="absolute text-[10px] text-dark-300" style={{ left: 0, top: yv(v) - 7, width: L - 6, textAlign: 'right' }}>
-              {fmtAxis(v)}
+              {v}
             </Text>
           ))}
           {weeks.length > 0 && (

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { SearchIcon } from '../../../components/icons'
 import { useT } from '../../../i18n'
 import { ownMax } from '../../../lib/liftLog'
-import { FAMILIES, LiftFamily, liftName, MAX_NAME, pctRef } from '../../../lib/weightlifting'
+import { FAMILIES, inLiftList, LiftFamily, liftFamily, liftName, MAX_NAME, pctRef } from '../../../lib/weightlifting'
 import type { MessageKey } from '../../../i18n'
 import { useLiftLogStore } from '../../../store/useLiftLogStore'
 import { useWeightliftingStore } from '../../../store/useWeightliftingStore'
@@ -25,6 +25,8 @@ const FAMILY_TAB: Record<LiftFamily, MessageKey> = {
  * Add a lift to the log, or a part to a complex (`?for=complex`): search,
  * or browse by family. Each row says which max its % reads from and your
  * best single. The lift that defines a max is on top, its variants under it.
+ * Only your list shows: the catalogue's lifts minus the ones you hid, plus
+ * the exercises you added (under Strength). "Edit" in the header changes it.
  */
 export default function PickLift() {
   const { t, intl } = useT()
@@ -37,6 +39,8 @@ export default function PickLift() {
   const summary = useWeightliftingStore((s) => s.summary)
   const draft = useLiftLogStore((s) => s.lifts)
   const bests = useMemo(() => summary?.bests ?? [], [summary])
+  // Your list: what the picker offers (see inLiftList)
+  const all = useMemo(() => lifts.filter((l) => inLiftList(l, summary?.list)), [lifts, summary])
   const [search, setSearch] = useState('')
 
   useFocusEffect(
@@ -49,8 +53,8 @@ export default function PickLift() {
   const recent = useMemo(() => {
     const last = new Map<string, number>()
     for (const b of bests) last.set(b.exerciseId, Math.max(last.get(b.exerciseId) ?? 0, b.date ? Date.parse(b.date) : 0))
-    return lifts.filter((l) => last.has(l.id)).sort((a, b) => (last.get(b.id) ?? 0) - (last.get(a.id) ?? 0)).slice(0, 12)
-  }, [lifts, bests])
+    return all.filter((l) => last.has(l.id)).sort((a, b) => (last.get(b.id) ?? 0) - (last.get(a.id) ?? 0)).slice(0, 12)
+  }, [all, bests])
 
   const [tab, setTab] = useState<Tab>(() => (recent.length > 0 ? 'recent' : 'snatch'))
   const inLog = new Set(draft.flatMap((l) => (l.exercise ? [l.exercise.id] : [])))
@@ -66,12 +70,15 @@ export default function PickLift() {
   }
 
   const query = search.trim().toLowerCase()
-  const all = lifts.filter((l) => l.liftMeta)
+  // In a family: the lifts that define a max first, then their variants, then the exercises you added
+  const order = (l: Exercise) => (l.liftMeta ? (l.liftMeta.max ? 0 : 1) : 2)
   const shown = query
     ? all.filter((l) => liftName(l).toLowerCase().includes(query))
     : tab === 'recent'
       ? recent
-      : all.filter((l) => l.liftMeta!.family === tab).sort((a, b) => Number(!!b.liftMeta!.max) - Number(!!a.liftMeta!.max) || a.liftMeta!.order - b.liftMeta!.order)
+      : all
+          .filter((l) => liftFamily(l) === tab)
+          .sort((a, b) => order(a) - order(b) || (a.liftMeta?.order ?? 0) - (b.liftMeta?.order ?? 0) || liftName(a).localeCompare(liftName(b)))
 
   const sub = (l: Exercise) => {
     const ref = pctRef(l)
@@ -88,7 +95,16 @@ export default function PickLift() {
 
   return (
     <View className="flex-1 bg-dark-900">
-      <Stack.Screen options={{ title: forComplex ? t('cx.addPart') : t('log.addLift') }} />
+      <Stack.Screen
+        options={{
+          title: forComplex ? t('cx.addPart') : t('log.addLift'),
+          headerRight: () => (
+            <Pressable onPress={() => router.push('/workout/wl-list')} hitSlop={8} accessibilityRole="button">
+              <Text className="text-[17px] text-brand-teal">{t('list.edit')}</Text>
+            </Pressable>
+          ),
+        }}
+      />
       <View className="px-4 pt-3">
         <View className="h-10 flex-row items-center gap-2 rounded-[10px] bg-dark-700 px-3">
           <SearchIcon className="h-4 w-4 text-dark-300" />
@@ -127,7 +143,8 @@ export default function PickLift() {
         <View className="mx-4 mt-1 overflow-hidden rounded-card bg-dark-800">
           {shown.map((l, i) => {
             const added = !forComplex && inLog.has(l.id)
-            const child = !query && tab !== 'recent' && !l.liftMeta?.max
+            // A variant sits under the lift that defines its max; your own exercises don't
+            const child = !query && tab !== 'recent' && !!l.liftMeta && !l.liftMeta.max
             const best = ownMax(bests, l.id)
             return (
               <Pressable
@@ -155,6 +172,12 @@ export default function PickLift() {
             )
           })}
           {shown.length === 0 && <Text className="p-4 text-sm text-dark-300">{t('pick.none')}</Text>}
+          {/* The way to change the list, at the bottom of every tab too */}
+          {!query && tab !== 'recent' && (
+            <Pressable onPress={() => router.push('/workout/wl-list')} className="border-t border-dark-600 px-4 py-3.5 active:opacity-60">
+              <Text className="text-[15px] text-brand-teal">{tab === 'strength' ? t('list.addOrHide') : t('list.hideSome')}</Text>
+            </Pressable>
+          )}
         </View>
       </ScrollView>
 

@@ -30,6 +30,59 @@ export const liftCatalogue = async (): Promise<Map<string, LiftInfo & { name: st
   }]))
 }
 
+// ── the athlete's own lift list ──────────────────────────────────────────
+
+export const LIST_STATES = ['hidden', 'added'] as const
+export type ListState = typeof LIST_STATES[number]
+
+/** Catalogue lifts the athlete hid, and the other exercises they added, by id */
+export const getLiftList = async (userId: string): Promise<{ hidden: string[]; added: string[] }> => {
+  const rows = await prisma.liftListItem.findMany({ where: { userId }, select: { exerciseId: true, state: true } })
+  return {
+    hidden: rows.filter((r) => r.state === 'hidden').map((r) => r.exerciseId),
+    added: rows.filter((r) => r.state === 'added').map((r) => r.exerciseId),
+  }
+}
+
+/**
+ * Every exercise the athlete can log as a lift: the catalogue's lifts (with
+ * their rules), plus the ones they added (no options, no base: own max).
+ * Hidden lifts stay loggable, so an old session or a "copy last time" still works.
+ */
+export const loggableLifts = async (userId: string) => {
+  const [lifts, list] = await Promise.all([liftCatalogue(), getLiftList(userId)])
+  const added = new Set(list.added.filter((id) => !lifts.has(id)))
+  return { lifts, added, has: (id: string) => lifts.has(id) || added.has(id), ids: [...lifts.keys(), ...added] }
+}
+
+/**
+ * Why an exercise can't take that state, or null. Hidden: only a catalogue
+ * lift. Added: a strength exercise outside the catalogue's lifts, shared or
+ * the athlete's own (logged as weight × reps, so nothing timed or bodyweight).
+ */
+export const checkListChange = async (userId: string, exerciseId: string, state: ListState | 'default'): Promise<string | null> => {
+  if (state === 'default') return null
+  const lifts = await liftCatalogue()
+  if (state === 'hidden') return lifts.has(exerciseId) ? null : 'Only a weightlifting lift can be hidden.'
+  if (lifts.has(exerciseId)) return 'This lift is already in the list.'
+  const exercise = await prisma.exercise.findFirst({
+    where: { id: exerciseId, OR: [{ createdByUserId: null }, { createdByUserId: userId }] },
+    select: { modality: { select: { name: true } } },
+  })
+  if (!exercise) return 'Exercise not found'
+  return exercise.modality.name === 'Strength' ? null : 'Only a strength exercise can be added.'
+}
+
+/** Hide, add, or put back as the catalogue has it ('default' removes the row) */
+export const setLiftListState = async (userId: string, exerciseId: string, state: ListState | 'default'): Promise<void> => {
+  const key = { userId_exerciseId: { userId, exerciseId } }
+  if (state === 'default') {
+    await prisma.liftListItem.deleteMany({ where: { userId, exerciseId } })
+    return
+  }
+  await prisma.liftListItem.upsert({ where: key, update: { state }, create: { userId, exerciseId, state } })
+}
+
 /**
  * The athlete's logged weightlifting sets: STRENGTH sets with a lift detail.
  * Unfinished sessions count too, so a PR earlier in today's session is the bar
@@ -110,6 +163,8 @@ export interface WeightliftingSummary {
   records: { exerciseId: string; variant: string; reps: number; weight: number; achievedAt: Date | null }[]
   /** The athlete's cue per lift, by exercise id */
   cues: Record<string, string>
+  /** The athlete's own list: catalogue lifts hidden, other exercises added (ids) */
+  list: { hidden: string[]; added: string[] }
 }
 
 const loadMaxEntries = (userId: string): Promise<MaxEntry[]> =>
@@ -120,15 +175,16 @@ const loadMaxEntries = (userId: string): Promise<MaxEntry[]> =>
 
 /** Experience, maxes and bests: what the weightlifting screens open with. */
 export const getWeightliftingSummary = async (userId: string): Promise<WeightliftingSummary> => {
-  const lifts = await liftCatalogue()
+  const { lifts, ids } = await loggableLifts(userId)
   // The lifts whose rep-based strength estimate can stand in for a max
   const strengthIds = [...lifts.entries()]
     .filter(([, l]) => l.definesMax && (STRENGTH_BASES as readonly string[]).includes(l.base))
     .map(([id]) => id)
 
-  const [profile, rows, records, squatEstimates, cues, entries] = await Promise.all([
+  const [profile, rows, records, squatEstimates, cues, entries, list] = await Promise.all([
     prisma.weightliftingProfile.findUnique({ where: { userId } }),
-    loadLiftRows(userId, [...lifts.keys()]),
+    // Added exercises too: their best single is their own max
+    loadLiftRows(userId, ids),
     loadRecords(userId),
     prisma.exerciseStrengthEstimate.findMany({
       where: { userId, exerciseId: { in: strengthIds } },
@@ -136,6 +192,7 @@ export const getWeightliftingSummary = async (userId: string): Promise<Weightlif
     }),
     getCues(userId),
     loadMaxEntries(userId),
+    getLiftList(userId),
   ])
 
   const bests = computeBests(rows, records)
@@ -158,7 +215,7 @@ export const getWeightliftingSummary = async (userId: string): Promise<Weightlif
     if (points.length > 0) maxHistory[base] = points
   }
 
-  return { experience, maxes, maxHistory, bests, records, cues }
+  return { experience, maxes, maxHistory, bests, records, cues, list }
 }
 
 /** Set a dated max for a base (past dates allowed). It becomes the max if it's the newest. */
@@ -437,13 +494,13 @@ export interface OverviewSession {
  * log's "copy last time", are worked out from.
  */
 export const getOverview = async (userId: string, days = 180, limit = 80): Promise<OverviewSession[]> => {
-  const lifts = await liftCatalogue()
+  const { ids } = await loggableLifts(userId)
   const since = new Date(Date.now() - days * 24 * 3600 * 1000)
   const sessions = await prisma.workoutSession.findMany({
     where: {
       userId,
       dateTime: { gte: since },
-      workoutExercises: { some: { exerciseId: { in: [...lifts.keys()] }, sets: { some: { lift: { isNot: null } } } } },
+      workoutExercises: { some: { exerciseId: { in: ids }, sets: { some: { lift: { isNot: null } } } } },
     },
     orderBy: { dateTime: 'desc' },
     take: limit,
@@ -453,7 +510,7 @@ export const getOverview = async (userId: string, days = 180, limit = 80): Promi
       avgRpe: true,
       notes: true,
       workoutExercises: {
-        where: { exerciseId: { in: [...lifts.keys()] } },
+        where: { exerciseId: { in: ids } },
         orderBy: { orderIndex: 'asc' },
         select: {
           exerciseId: true,
@@ -555,7 +612,7 @@ export const logToWrites = (lifts: LogEntry[], newId: () => string): ExerciseWri
  * lands on the day it happened rather than now. Answers with the bests it
  * beat (against everything logged before), and the maxes the athlete set
  * that a made single went past ("new snatch max?").
- * Lifts must already be checked against the catalogue (the controller does).
+ * Lifts must already be checked (the controller does, with loggableLifts).
  */
 export const logSession = async (
   userId: string,
@@ -571,11 +628,15 @@ export const logSession = async (
     loadRecords(userId, exerciseIds),
     loadMaxEntries(userId),
   ])
-  // How a stored set is received: lifts with options keep their start and the receive marked
-  const startOf = (exerciseId: string) => (lifts.get(exerciseId)!.style ? lifts.get(exerciseId)!.start : null)
+  // How a stored set is received: lifts with options keep their start and the receive marked.
+  // An added exercise isn't in the catalogue: no options
+  const startOf = (exerciseId: string) => {
+    const lift = lifts.get(exerciseId)
+    return lift?.style ? lift.start : null
+  }
   const receiveOf = (exerciseId: string, receive: string | null) => {
-    const lift = lifts.get(exerciseId)!
-    return lift.style ? (receive ?? lift.receive) : null
+    const lift = lifts.get(exerciseId)
+    return lift?.style ? (receive ?? lift.receive) : null
   }
 
   const session = await prisma.$transaction(async (tx) => {

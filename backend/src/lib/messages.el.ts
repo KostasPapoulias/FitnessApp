@@ -10,6 +10,9 @@ export const EL_MESSAGES: Record<string, string> = {
 
   // Weightlifting
   'This exercise is not a weightlifting lift.': 'Αυτή η άσκηση δεν είναι άρση βαρών.',
+  'Only a weightlifting lift can be hidden.': 'Μόνο μια άρση βαρών μπορεί να κρυφτεί.',
+  'This lift is already in the list.': 'Αυτή η άρση είναι ήδη στη λίστα.',
+  'Only a strength exercise can be added.': 'Μόνο άσκηση δύναμης μπορεί να προστεθεί.',
   'This lift has no start or receive options.': 'Αυτή η άρση δεν έχει επιλογές εκκίνησης ή υποδοχής.',
   'That start position does not apply to this lift.': 'Αυτή η θέση εκκίνησης δεν ισχύει για αυτή την άρση.',
   'That receive does not apply to this lift.': 'Αυτός ο τρόπος υποδοχής δεν ισχύει για αυτή την άρση.',
@@ -18,6 +21,7 @@ export const EL_MESSAGES: Record<string, string> = {
   'Too many lifts in one request.': 'Πάρα πολλές άρσεις σε ένα αίτημα.',
   'A max can’t be dated in the future.': 'Ένα μέγιστο δεν μπορεί να έχει μελλοντική ημερομηνία.',
   'Max not found.': 'Το μέγιστο δεν βρέθηκε.',
+  'Exercise not found': 'Η άσκηση δεν βρέθηκε.',
   'Made reps cannot be more than the reps.': 'Οι επιτυχημένες επαναλήψεις δεν μπορεί να είναι περισσότερες από τις επαναλήψεις.',
 
   // Registration and sign-in

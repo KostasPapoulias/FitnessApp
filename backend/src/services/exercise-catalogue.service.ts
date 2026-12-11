@@ -112,15 +112,23 @@ export const byCatalogueName = (
 /** Filters the cached rows by category, modality and search, in memory. */
 export const filterCatalogue = (
   rows: CatalogueExercise[],
-  filters: { category?: string; modality?: string; search?: string; lifts?: boolean }
+  filters: {
+    category?: string
+    modality?: string
+    search?: string
+    lifts?: boolean
+    /** With `lifts`: exercises the athlete added to their weightlifting list */
+    addedLifts?: ReadonlySet<string>
+  }
 ): CatalogueExercise[] => {
   const category = filters.category?.trim().toLowerCase()
   const modality = filters.modality?.trim().toLowerCase()
   const search = filters.search?.trim().toLowerCase()
 
   return rows.filter(exercise => {
-    // The weightlifting picker: every lift, whatever its modality (squats are Strength)
-    if (filters.lifts && !exercise.liftBase) return false
+    // The weightlifting picker: every lift, whatever its modality (squats are Strength),
+    // and the exercises the athlete added to their list
+    if (filters.lifts && !exercise.liftBase && !filters.addedLifts?.has(exercise.id)) return false
 
     if (category && !exercise.categoryLinks.some(
       link => link.category.name.toLowerCase() === category

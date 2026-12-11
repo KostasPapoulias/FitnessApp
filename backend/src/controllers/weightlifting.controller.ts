@@ -2,11 +2,11 @@ import { Response } from 'express'
 import { AuthRequest } from '../server'
 import { log } from '../lib/logger'
 import { parseBody } from '../lib/validate'
-import { addMaxSchema, cueSchema, logSessionSchema, saveWeightliftingProfileSchema } from '../schemas/weightlifting.schema'
+import { addMaxSchema, cueSchema, liftListSchema, logSessionSchema, saveWeightliftingProfileSchema } from '../schemas/weightlifting.schema'
 import { checkLiftOptions } from '../services/weightlifting.service'
 import {
-  addMax, getInsights, getLiftHistory, getOverview, getRecentSessions, getWeightliftingSummary, liftCatalogue,
-  logSession, removeMax, saveWeightliftingProfile, setCue, setOwnMax,
+  addMax, checkListChange, getInsights, getLiftHistory, getOverview, getRecentSessions, getWeightliftingSummary,
+  liftCatalogue, loggableLifts, logSession, removeMax, saveWeightliftingProfile, setCue, setLiftListState, setOwnMax,
 } from '../services/weightlifting-records.service'
 
 /**
@@ -61,7 +61,7 @@ export const saveProfile = async (req: AuthRequest, res: Response) => {
  */
 export const getHistory = async (req: AuthRequest, res: Response) => {
   try {
-    const lifts = await liftCatalogue()
+    const lifts = await loggableLifts(req.userId!)
     if (!lifts.has(req.params.exerciseId)) {
       res.status(404).json({ success: false, error: 'This exercise is not a weightlifting lift.' })
       return
@@ -113,7 +113,7 @@ export const putCue = async (req: AuthRequest, res: Response) => {
   try {
     const body = parseBody(cueSchema, req.body, res)
     if (!body) return
-    const lifts = await liftCatalogue()
+    const lifts = await loggableLifts(req.userId!)
     if (!lifts.has(req.params.exerciseId)) {
       res.status(404).json({ success: false, error: 'This exercise is not a weightlifting lift.' })
       return
@@ -147,11 +147,13 @@ export const postLog = async (req: AuthRequest, res: Response) => {
       return
     }
 
-    const lifts = await liftCatalogue()
+    const { lifts, added } = await loggableLifts(req.userId!)
     for (const entry of body.lifts) {
       const ids = entry.complex ? entry.complex.parts.map((p) => p.exerciseId) : [entry.exerciseId!]
       for (const exerciseId of ids) {
         const lift = lifts.get(exerciseId)
+        // An exercise the athlete added has no options to check
+        if (!lift && added.has(exerciseId)) continue
         if (!lift) {
           res.status(400).json({ success: false, error: 'This exercise is not a weightlifting lift.' })
           return
@@ -225,7 +227,7 @@ export const postMax = async (req: AuthRequest, res: Response) => {
     if (body.base) {
       await addMax(req.userId!, { base: body.base, weight: body.weight, date, source: body.source })
     } else {
-      const lifts = await liftCatalogue()
+      const lifts = await loggableLifts(req.userId!)
       if (!lifts.has(body.exerciseId!)) {
         res.status(400).json({ success: false, error: 'This exercise is not a weightlifting lift.' })
         return
@@ -252,6 +254,28 @@ export const deleteMax = async (req: AuthRequest, res: Response) => {
     res.json({ success: true, data: await getWeightliftingSummary(req.userId!) })
   } catch (error) {
     log.error('weightlifting deleteMax failed', error)
+    res.status(500).json({ success: false, error: 'Server error' })
+  }
+}
+
+/**
+ * PUT /api/weightlifting/list/:exerciseId  { state: 'hidden' | 'added' | 'default' }
+ * The athlete's own lift list: hide a catalogue lift, add another strength
+ * exercise, or put it back as the catalogue has it. Answers with the new summary.
+ */
+export const putListItem = async (req: AuthRequest, res: Response) => {
+  try {
+    const body = parseBody(liftListSchema, req.body, res)
+    if (!body) return
+    const problem = await checkListChange(req.userId!, req.params.exerciseId, body.state)
+    if (problem) {
+      res.status(problem === 'Exercise not found' ? 404 : 400).json({ success: false, error: problem })
+      return
+    }
+    await setLiftListState(req.userId!, req.params.exerciseId, body.state)
+    res.json({ success: true, data: await getWeightliftingSummary(req.userId!) })
+  } catch (error) {
+    log.error('weightlifting putListItem failed', error)
     res.status(500).json({ success: false, error: 'Server error' })
   }
 }

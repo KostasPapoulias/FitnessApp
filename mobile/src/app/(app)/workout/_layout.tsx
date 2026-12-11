@@ -15,6 +15,8 @@ import { useThemeColors } from '../../../theme/useThemeColors'
  *   wl-set       one row's sets: made / missed, why, how caught (native sheet)
  *   wl-pick      add a lift to the log, or a part to a complex (modal)
  *   wl-complex   build a complex: 2–4 lifts as one set (modal)
+ *   wl-list      your lift list: hide catalogue lifts, add strength exercises (modal)
+ *   wl-add       search strength exercises to add to that list (modal on top)
  *   wl-maxes     your maxes (dated, with history) and ratios
  *   wl-brief     before you lift: bests and last logs (modal)
  *   wl-warmup-ref  a warm-up to glance at (modal)
@@ -70,6 +72,9 @@ export default function WorkoutStack() {
       />
       <Stack.Screen name="wl-pick" options={{ title: t('log.addLift'), presentation: 'modal' }} />
       <Stack.Screen name="wl-complex" options={{ title: t('cx.title'), presentation: 'modal' }} />
+      {/* Modals, so they also open over the picker (itself a modal) */}
+      <Stack.Screen name="wl-list" options={{ title: t('list.title'), presentation: 'modal' }} />
+      <Stack.Screen name="wl-add" options={{ title: t('list.addTitle'), presentation: 'modal' }} />
       <Stack.Screen name="wl-maxes" options={{ title: t('home.maxes'), headerLargeTitle: true }} />
       <Stack.Screen name="wl-brief" options={{ title: t('brief.title'), presentation: 'modal' }} />
       <Stack.Screen name="wl-warmup-ref" options={{ title: t('log.warmup'), presentation: 'modal' }} />

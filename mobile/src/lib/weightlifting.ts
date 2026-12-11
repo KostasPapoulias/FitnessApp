@@ -181,6 +181,20 @@ export const MISS_LABEL: Record<MissReason, MessageKey> = {
 export const liftName = (exercise: { name: string; liftMeta?: LiftMeta | null }): string =>
   exercise.liftMeta?.name ?? exercise.name
 
+/** The picker tab a lift sits in: an exercise you added (no catalogue entry) is strength work */
+export const liftFamily = (exercise: { liftMeta?: LiftMeta | null }): LiftFamily =>
+  exercise.liftMeta?.family ?? 'strength'
+
+/**
+ * Your lift list on top of the catalogue: a catalogue lift is in unless you
+ * hid it; any other exercise is in only if you added it.
+ */
+export const inLiftList = (
+  exercise: { id: string; liftMeta?: LiftMeta | null },
+  list: { hidden: string[]; added: string[] } | undefined,
+): boolean =>
+  exercise.liftMeta ? !(list?.hidden ?? []).includes(exercise.id) : (list?.added ?? []).includes(exercise.id)
+
 // ── receive options by experience ────────────────────────────────────────
 
 /**

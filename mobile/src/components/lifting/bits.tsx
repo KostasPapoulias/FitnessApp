@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import Svg, { Line } from 'react-native-svg'
 import { useT } from '../../i18n'
 import type { SetMark } from '../../lib/liftLog'
 import { Feel, FEEL_LABEL, FEELS } from '../../lib/weightlifting'
@@ -93,18 +94,56 @@ export function MarkDots({ marks, reps }: { marks: Pick<SetMark, 'made'>[]; reps
   )
 }
 
+/**
+ * Made and missed, drawn the same size so a row of marks lines up: a filled
+ * teal dot, and a red ✕ drawn with two strokes (a text glyph sat off-centre
+ * and changed with the font). The charts use the same shapes.
+ */
 export const MadeDot = ({ size = 11 }: { size?: number }) => (
-  <View className="rounded-full bg-brand-teal" style={{ width: size, height: size }} />
+  <View className="rounded-full bg-brand-teal" style={{ width: size, height: size }} accessibilityLabel="made" />
 )
 
-export function MissCross({ size = 12 }: { size?: number }) {
+export function MissCross({ size = 11 }: { size?: number }) {
   const colors = useThemeColors()
+  const p = size * 0.12
   return (
-    <Text style={{ color: colors.miss, fontSize: size + 2, lineHeight: size + 4, fontWeight: '700' }} accessibilityLabel="missed">
-      ✕
-    </Text>
+    <Svg width={size} height={size} accessibilityLabel="missed">
+      <Line x1={p} y1={p} x2={size - p} y2={size - p} stroke={colors.miss} strokeWidth={Math.max(1.6, size / 6)} strokeLinecap="round" />
+      <Line x1={size - p} y1={p} x2={p} y2={size - p} stroke={colors.miss} strokeWidth={Math.max(1.6, size / 6)} strokeLinecap="round" />
+    </Svg>
   )
 }
+
+/** A gold "PR" pill, with what was beaten when given ("1RM 95 · +4") */
+export function PrBadge({ label }: { label?: string }) {
+  const colors = useThemeColors()
+  return (
+    <View className="flex-row items-center rounded-full border px-1.5 py-[1px]" style={{ borderColor: colors.pr }}>
+      <Text className="text-[10px] font-bold" style={{ color: colors.pr }}>PR</Text>
+      {label ? <Text className="ml-1 text-[11px] font-semibold text-dark-100">{label}</Text> : null}
+    </View>
+  )
+}
+
+/** A red miss pill: ✕ and a count, with the reason(s) when given */
+export function MissBadge({ count, label }: { count: number; label?: string }) {
+  const colors = useThemeColors()
+  return (
+    <View className="flex-row items-center gap-1 rounded-full px-1.5 py-[1px]" style={{ backgroundColor: `${colors.miss}1F` }}>
+      <MissCross size={8} />
+      <Text className="text-[11px] font-semibold" style={{ color: colors.miss }}>
+        {count}{label ? ` · ${label}` : ''}
+      </Text>
+    </View>
+  )
+}
+
+/** A plain grey pill for a fact ("max 91 kg") */
+export const Tag = ({ children }: { children: ReactNode }) => (
+  <View className="rounded-full bg-dark-700 px-2 py-[1px]">
+    <Text className="text-[11px] text-dark-300">{children}</Text>
+  </View>
+)
 
 /** A small uppercase section label */
 export const Caption = ({ children, className = '' }: { children: ReactNode; className?: string }) => (

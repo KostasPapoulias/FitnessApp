@@ -20,7 +20,7 @@ export const getExercises = async (req: AuthRequest, res: Response): Promise<voi
     const { category, modality, search, lifts } = req.query
 
     // Independent reads, batched; the shared catalogue comes from memory
-    const [shared, custom, fatigueCurrent, constraints, favorites] = await Promise.all([
+    const [shared, custom, fatigueCurrent, constraints, favorites, addedLifts] = await Promise.all([
       sharedCatalogue(),
       customExercisesFor(req.userId!),
       prisma.muscleFatigueCurrent.findMany({ where: { userId: req.userId! } }),
@@ -30,6 +30,13 @@ export const getExercises = async (req: AuthRequest, res: Response): Promise<voi
       req.userId
         ? prisma.favoriteExercise.findMany({
             where: { userId: req.userId },
+            select: { exerciseId: true },
+          })
+        : Promise.resolve([]),
+      // The weightlifting list's added exercises join the lifts
+      lifts === 'true' && req.userId
+        ? prisma.liftListItem.findMany({
+            where: { userId: req.userId, state: 'added' },
             select: { exerciseId: true },
           })
         : Promise.resolve([]),
@@ -43,6 +50,7 @@ export const getExercises = async (req: AuthRequest, res: Response): Promise<voi
       modality: modality ? String(modality) : undefined,
       search: search ? String(search) : undefined,
       lifts: lifts === 'true',
+      addedLifts: new Set(addedLifts.map(a => a.exerciseId)),
     }).sort(byCatalogueName)
 
     // Effective fatigue per muscle, to flag exercises hitting a spent muscle

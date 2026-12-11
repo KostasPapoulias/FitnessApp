@@ -40,7 +40,7 @@ const palette = {
     intensity: ['#1C3F38', '#1F6E5E', '#21A386', '#00D4AA'],
     miss: '#F0524F',
     // A personal best on the lift charts (a ring around the set)
-    pr: '#F5C542',
+    pr: '#FACC15', // the same yellow as brand-yellow (the PR card after saving)
   },
   light: {
     neutral: {

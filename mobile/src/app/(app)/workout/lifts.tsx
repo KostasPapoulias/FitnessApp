@@ -7,7 +7,7 @@ import { ChevronRightIcon } from '../../../components/icons'
 import { useT } from '../../../i18n'
 import { ownMax, totalSets } from '../../../lib/liftLog'
 import { daysAgo, liftLines, maxDelta, sessionLines, thisWeek } from '../../../lib/liftStats'
-import { LIFT_BASES, liftName, MAX_NAME, pctRef } from '../../../lib/weightlifting'
+import { inLiftList, LIFT_BASES, liftName, MAX_NAME, pctRef } from '../../../lib/weightlifting'
 import { useLiftLogStore } from '../../../store/useLiftLogStore'
 import { useWeightliftingStore } from '../../../store/useWeightliftingStore'
 import { useThemeColors } from '../../../theme/useThemeColors'
@@ -53,7 +53,14 @@ export default function WeightliftingHome() {
 
   const sessions = useMemo(() => overview ?? [], [overview])
   const week = useMemo(() => thisWeek(sessions, now, currentMax), [sessions, now, currentMax])
-  const lines = useMemo(() => liftLines(sessions, currentMax).slice(0, 8), [sessions, currentMax])
+  // Lifts you hid (or an exercise you removed) leave the list; their sessions stay below
+  const lines = useMemo(
+    () => liftLines(sessions, currentMax).filter((l) => {
+      const e = byId.get(l.exerciseId)
+      return e != null && inLiftList(e, summary?.list)
+    }).slice(0, 8),
+    [sessions, currentMax, byId, summary],
+  )
   const maxCards = LIFT_BASES.filter((b) => summary?.maxes[b])
   const sets = totalSets(draft)
 
@@ -149,7 +156,12 @@ export default function WeightliftingHome() {
 
         {lines.length > 0 && (
           <>
-            <Text className="mb-2 mt-7 text-[22px] font-bold text-dark-100">{t('home.lifts')}</Text>
+            <View className="mb-2 mt-7 flex-row items-baseline justify-between">
+              <Text className="text-[22px] font-bold text-dark-100">{t('home.lifts')}</Text>
+              <Pressable onPress={() => router.push('/workout/wl-list')} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('list.title')}>
+                <Text className="text-[17px] text-brand-teal">{t('list.edit')}</Text>
+              </Pressable>
+            </View>
             <View className="overflow-hidden rounded-card bg-dark-800">
               {lines.map((l, i) => {
                 const e = byId.get(l.exerciseId)

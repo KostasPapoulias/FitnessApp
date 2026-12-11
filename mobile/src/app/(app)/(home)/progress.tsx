@@ -1,7 +1,7 @@
-import { Stack } from 'expo-router'
+import { router, Stack } from 'expo-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
-import { ChevronRightIcon, StarFilledIcon } from '../../../components/icons'
+import { ChevronRightIcon, ExpandIcon, StarFilledIcon } from '../../../components/icons'
 import { TrendChart } from '../../../components/progress/TrendChart'
 import { VolumeBars } from '../../../components/progress/VolumeBars'
 import { MessageKey, useT } from '../../../i18n'
@@ -218,6 +218,10 @@ function StrengthTab({ entries }: { entries: StrengthEntry[] }) {
       .finally(() => setLoadingId(null))
   }
 
+  // The detail sheet slides up over this screen (see exercise-progress.tsx)
+  const openDetails = (entry: StrengthEntry) =>
+    router.push({ pathname: '/exercise-progress', params: { exerciseId: entry.exerciseId, name: entry.exerciseName } })
+
   if (entries.length === 0) {
     return <EmptyCard title={t('progress.strengthEmptyTitle')} body={t('progress.strengthEmptyBody')} />
   }
@@ -265,11 +269,22 @@ function StrengthTab({ entries }: { entries: StrengthEntry[] }) {
                       minSpan={5}
                       valueHeader={t('progress.est1rmHeader')}
                       singleHint={t('progress.trendSingleHint')}
+                      // A tap opens the details; a drag still reads the values
+                      onPress={() => openDetails(entry)}
                     />
                     <View className="flex-row items-start gap-1.5 px-4 pb-3">
                       <StarFilledIcon className="mt-0.5 h-3 w-3 text-brand-yellow" />
                       <Text className="flex-1 text-[11px] leading-relaxed text-dark-400">{t('progress.prNote')}</Text>
                     </View>
+                    {/* The same sheet, for anyone who doesn't think to tap the chart */}
+                    <Pressable
+                      onPress={() => openDetails(entry)}
+                      accessibilityRole="button"
+                      className="flex-row items-center justify-between border-t border-dark-700 px-4 py-3 active:bg-dark-700"
+                    >
+                      <Text className="text-sm font-semibold text-brand-teal">{t('progress.details')}</Text>
+                      <ExpandIcon className="h-4 w-4 text-brand-teal" />
+                    </Pressable>
                   </>
                 ) : (
                   <Text className="px-4 py-3 text-xs text-dark-400">{t('progress.noPlot')}</Text>
