@@ -81,7 +81,7 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
     const parsed = parseBody(updateProfileSchema, req.body, res)
     if (!parsed) return
     const {
-      name, age, weight, height, gender, fitnessLevel, goal,
+      name, age, weight, height, gender, fitnessLevel, goal, trainingFocus,
       birthDate, trainingDaysPerWeek, experienceYears,
     } = parsed
 
@@ -98,6 +98,7 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
       ...(gender != null ? { gender } : {}),
       ...(fitnessLevel != null ? { fitnessLevel } : {}),
       ...(goal != null ? { goal } : {}),
+      ...(trainingFocus != null ? { trainingFocus } : {}),
       ...(trainingDaysPerWeek != null ? { trainingDaysPerWeek } : {}),
       ...(experienceYears != null ? { experienceYears } : {}),
       ...(parsedBirthDate

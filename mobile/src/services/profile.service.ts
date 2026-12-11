@@ -24,7 +24,7 @@ export interface ProfilePatch {
   height?: number
   gender?: string
   fitnessLevel?: string
-  goal?: string
+  trainingFocus?: string
   birthDate?: string
   trainingDaysPerWeek?: number
   experienceYears?: number

@@ -7,6 +7,7 @@ import { useThemeColors } from '../../../theme/useThemeColors'
  *
  *   index     the profile: readiness, load, bodyweight, stats, settings
  *   edit      edit profile (modal, with Cancel / Save)
+ *   focus     training focus: what you train most (sheet; a tap saves)
  *   setup     training setup: equipment and injuries
  *   security  password and sessions
  *
@@ -28,6 +29,16 @@ export default function ProfileStack() {
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="edit" options={{ title: t('profile.editTitle'), presentation: 'modal' }} />
+      <Stack.Screen
+        name="focus"
+        options={{
+          headerShown: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: 'fitToContents',
+          sheetGrabberVisible: true,
+          contentStyle: { backgroundColor: colors.neutral[800] },
+        }}
+      />
       <Stack.Screen name="setup" options={{ title: t('profile.trainingSetup') }} />
       <Stack.Screen name="security" options={{ title: t('profile.security') }} />
     </Stack>

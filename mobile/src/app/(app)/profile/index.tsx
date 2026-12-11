@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react'
 import { ActivityIndicator, Alert, Pressable, RefreshControl, Switch, Text, View } from 'react-native'
 import { Button } from '../../../components/Button'
 import {
-  DownloadIcon, GlobeIcon, HistoryListIcon, LockIcon, MoonIcon, RulerIcon, SparkleIcon,
+  DownloadIcon, GlobeIcon, ModalityIcon, HistoryListIcon, LockIcon, MoonIcon, RulerIcon, SparkleIcon,
   TrainingSetupIcon, TrashIcon, TrendingUpIcon, UserIcon,
 } from '../../../components/icons'
 import { BodyweightCard } from '../../../components/profile/BodyweightCard'
@@ -14,6 +14,7 @@ import { RowDivider, SettingsCard, SettingsRow } from '../../../components/Setti
 import { ThemePicker } from '../../../components/ThemePicker'
 import { LANGUAGE_NAMES, LOCALES, MessageKey, useT } from '../../../i18n'
 import { readinessTone } from '../../../lib/fatigueColors'
+import { FOCUS_LABEL, FOCUS_MODALITY, useTrainingFocus } from '../../../lib/trainingFocus'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { shareExportPdf } from '../../../lib/exportReport'
 import { cmToFeetInches, kgToLb } from '../../../services/onboarding.service'
@@ -27,7 +28,6 @@ const ROW_ICON = 'h-5 w-5 text-dark-300'
 
 const SEXES = ['male', 'female', 'other', 'prefer_not_to_say'] as const
 const LEVELS = ['beginner', 'intermediate', 'advanced'] as const
-const GOALS = ['hypertrophy', 'strength', 'endurance', 'weight_loss'] as const
 
 const isOneOf = <T extends string>(list: readonly T[], value: unknown): value is T =>
   typeof value === 'string' && (list as readonly string[]).includes(value)
@@ -90,8 +90,8 @@ export default function Profile() {
   const imperial = settings?.preferredUnit === 'imperial'
   const today = data?.today
 
+  const focus = useTrainingFocus()
   const levelLabel = isOneOf(LEVELS, profile?.fitnessLevel) ? t(`level.${profile.fitnessLevel}` as MessageKey) : profile?.fitnessLevel
-  const goalLabel = isOneOf(GOALS, profile?.goal) ? t(`goal.${profile.goal}` as MessageKey) : profile?.goal?.replace('_', ' ')
   const sexLabel = isOneOf(SEXES, profile?.gender) ? t(`sex.${profile.gender}` as MessageKey) : profile?.gender
   const age = ageFrom(profile?.birthDate, profile?.age)
   const initial = (profile?.name || user?.email || 'U')[0].toUpperCase()
@@ -174,8 +174,7 @@ export default function Profile() {
         <View className="min-w-0 flex-1">
           <Text numberOfLines={1} className="text-xl font-bold text-dark-100">{profile?.name || t('common.athlete')}</Text>
           <Text className="text-sm text-dark-400">
-            {levelLabel ?? t('common.athlete')}
-            {goalLabel ? ` · ${goalLabel}` : ''}
+            {levelLabel ?? t('common.athlete')} · {t(FOCUS_LABEL[focus])}
           </Text>
           <Text numberOfLines={1} className="mt-0.5 text-xs text-dark-400">{user?.email}</Text>
         </View>
@@ -254,6 +253,13 @@ export default function Profile() {
           label={t('profile.editProfile')}
           sublabel={t('profile.editProfileSub')}
           onPress={() => router.push('/profile/edit')}
+        />
+        <RowDivider />
+        <SettingsRow
+          icon={<ModalityIcon modality={FOCUS_MODALITY[focus]} className={ROW_ICON} />}
+          label={t('field.focus')}
+          sublabel={t(FOCUS_LABEL[focus])}
+          onPress={() => router.push('/profile/focus')}
         />
         <RowDivider />
         <SettingsRow

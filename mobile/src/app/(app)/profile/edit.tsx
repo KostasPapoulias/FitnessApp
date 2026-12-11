@@ -16,10 +16,8 @@ import { useThemeColors } from '../../../theme/useThemeColors'
 // Values only; each label is a dictionary key built from its value
 const SEXES = ['male', 'female', 'other', 'prefer_not_to_say'] as const
 const LEVELS = ['beginner', 'intermediate', 'advanced'] as const
-const GOALS = ['hypertrophy', 'strength', 'endurance', 'weight_loss'] as const
 type Sex = typeof SEXES[number]
 type Level = typeof LEVELS[number]
-type Goal = typeof GOALS[number]
 
 const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null =>
   typeof v === 'string' && (list as readonly string[]).includes(v) ? (v as T) : null
@@ -28,7 +26,8 @@ const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null =>
  * Edit profile, ported from the web Profile's EditProfileModal. The same
  * fields and checks as onboarding (components/forms/Fields.tsx), so the two
  * can't drift. Height and weight are typed in your units and saved metric.
- * Sex lives here now (it picks the body drawn on Home).
+ * Sex lives here now (it picks the body drawn on Home). The goal is gone
+ * from mobile; the training focus has its own sheet (profile/focus.tsx).
  *
  * The form's state starts from the store's copy once, when the modal opens:
  * that's what the `useState(() => ...)` initialisers do.
@@ -45,7 +44,6 @@ export default function EditProfile() {
   const [birth, setBirth] = useState<DateParts>(() => toDateParts(profile?.birthDate))
   const [sex, setSex] = useState<Sex | null>(oneOf(SEXES, profile?.gender))
   const [level, setLevel] = useState<Level | null>(oneOf(LEVELS, profile?.fitnessLevel))
-  const [goal, setGoal] = useState<Goal | null>(oneOf(GOALS, profile?.goal))
   const [days, setDays] = useState<number | null>(profile?.trainingDaysPerWeek ?? null)
   const [years, setYears] = useState(profile?.experienceYears != null ? String(profile.experienceYears) : '')
   // Shown in the athlete's unit; always stored metric
@@ -84,7 +82,6 @@ export default function EditProfile() {
         name: name.trim(),
         gender: sex ?? undefined,
         fitnessLevel: level ?? undefined,
-        goal: goal ?? undefined,
         height: Math.round(heightCm! * 10) / 10,
         weight: Math.round(weightKg! * 10) / 10,
         ...(birthResolved.date ? { birthDate: birthResolved.date.toISOString() } : {}),
@@ -170,11 +167,6 @@ export default function EditProfile() {
       <View>
         <FieldLabel>{t('field.fitnessLevel')}</FieldLabel>
         <ChipRow options={LEVELS.map((v) => ({ value: v, label: label('level')(v) }))} value={level} onChange={(v) => v && setLevel(v)} />
-      </View>
-
-      <View>
-        <FieldLabel>{t('field.goal')}</FieldLabel>
-        <ChipRow options={GOALS.map((v) => ({ value: v, label: label('goal')(v) }))} value={goal} onChange={(v) => v && setGoal(v)} columns={2} />
       </View>
 
       <View>

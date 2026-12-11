@@ -138,6 +138,7 @@ export const buildDataExport = async (userId: string) => {
       phoneNumber: profile.phoneNumber,
       fitnessLevel: profile.fitnessLevel,
       goal: profile.goal,
+      trainingFocus: profile.trainingFocus,
       trainingDaysPerWeek: profile.trainingDaysPerWeek,
       experienceYears: profile.experienceYears,
       onboardingCompletedAt: iso(profile.onboardingCompletedAt),

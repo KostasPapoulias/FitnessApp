@@ -57,6 +57,8 @@ export interface DataExport {
     gender: string | null
     fitnessLevel: string | null
     goal: string | null
+    /** Missing in exports made before Dec 2026 */
+    trainingFocus?: string | null
     trainingDaysPerWeek: number | null
     experienceYears: number | null
   } | null

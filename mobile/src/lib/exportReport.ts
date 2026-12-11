@@ -6,6 +6,7 @@ import { INTL_LOCALE, Locale, MessageKey, Params, translate } from '../i18n'
 import { exportService } from '../services/export.service'
 import type { DataExport, ExportSession, ExportSet } from '../services/export.service'
 import { fmtTime } from './workout'
+import { FOCUS_LABEL, focusOf } from './trainingFocus'
 
 /**
  * Ported from frontend/src/lib/exportReport.ts. The report is the same HTML;
@@ -244,7 +245,7 @@ export function buildExportHtml(
     [t('export.fHeight'), p?.heightCm != null ? `${n(p.heightCm, 0)} cm` : '—'],
     [t('export.fGender'), p?.gender ?? '—'],
     [t('export.fLevel'), p?.fitnessLevel ?? '—'],
-    [t('export.fGoal'), p?.goal ?? '—'],
+    [t('field.focus'), t(FOCUS_LABEL[focusOf(p?.trainingFocus)])],
     [t('export.fDays'), p?.trainingDaysPerWeek != null ? String(p.trainingDaysPerWeek) : '—'],
     [t('export.fExperience'), p?.experienceYears != null ? n(p.experienceYears) : '—'],
     [t('export.fLanguage'), st?.language ?? '—'],

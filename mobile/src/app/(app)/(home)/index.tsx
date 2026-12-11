@@ -5,6 +5,8 @@ import { ChevronRightIcon, HistoryListIcon, TrendingUpIcon } from '../../../comp
 import { MuscleFatiguePopup } from '../../../components/muscle/MuscleFatiguePopup'
 import { BodySide, MuscleMap } from '../../../components/muscle/MuscleMap'
 import { Screen } from '../../../components/Screen'
+import { WeightliftingCard } from '../../../components/home/WeightliftingCard'
+import { useTrainingFocus } from '../../../lib/trainingFocus'
 import { useT } from '../../../i18n'
 import { withAlpha } from '../../../lib/fatigueColors'
 import { useAuthStore } from '../../../store/useAuthStore'
@@ -26,7 +28,8 @@ const LEGEND = [
 ] as const
 
 /**
- * Home: greeting, readiness score and the muscle fatigue map. (Sleep logging,
+ * Home: greeting, readiness score and the muscle fatigue map; for a
+ * weightlifter (training focus), a card with their maxes and "Log session". (Sleep logging,
  * and the note on what sleep did to readiness, are left out of the app for now.)
  *
  * Not ported yet (their screens don't exist on mobile): the
@@ -50,6 +53,7 @@ export default function Home() {
   const { height: screenHeight } = useWindowDimensions()
   const mapHeight = Math.round(Math.min(500, Math.max(300, screenHeight * 0.50)))
   const gender = user?.profile?.gender
+  const focus = useTrainingFocus()
 
   useEffect(() => {
     void fetchFatigue()
@@ -106,6 +110,9 @@ export default function Home() {
           </Pressable>
         </Link>
       </View>
+
+      {/* A weightlifter's maxes and "Log session", above the body */}
+      {focus === 'weightlifting' && <WeightliftingCard />}
 
       {/* Front / back toggle */}
       <View className="mt-5 flex-row self-center rounded-full border border-dark-600 bg-dark-800 p-0.5">

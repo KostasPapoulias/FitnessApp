@@ -4,6 +4,7 @@
  */
 
 import { z, bodyWeightKg, heightCm, notes, shortText } from '../lib/validate'
+import { TRAINING_FOCUSES } from '../lib/trainingFocus'
 
 /** Partial update — every field optional; the controller writes only what is present. */
 export const updateProfileSchema = z.object({
@@ -15,6 +16,8 @@ export const updateProfileSchema = z.object({
   gender: z.string().trim().max(40).optional(),
   fitnessLevel: z.string().trim().max(40).optional(),
   goal: z.string().trim().max(80).optional(),
+  /** What they train most; orients the app and the coach */
+  trainingFocus: z.enum(TRAINING_FOCUSES).optional(),
   /** Parsed and sanity-checked by the controller, which also derives `age`. */
   birthDate: z.string().trim().min(1).max(40).optional(),
   trainingDaysPerWeek: z.number().int().min(0).max(14).optional(),

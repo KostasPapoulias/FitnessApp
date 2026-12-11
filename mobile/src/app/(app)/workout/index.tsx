@@ -5,6 +5,7 @@ import { Button } from '../../../components/Button'
 import { ModalityIcon, VibrateIcon } from '../../../components/icons'
 import { Screen } from '../../../components/Screen'
 import { MessageKey, useT } from '../../../i18n'
+import { FOCUS_MODALITY, useTrainingFocus } from '../../../lib/trainingFocus'
 import { liftName } from '../../../lib/weightlifting'
 import { ActiveSession, workoutService } from '../../../services/workout.service'
 import { useSessionPrefsStore } from '../../../store/useSessionPrefsStore'
@@ -34,6 +35,9 @@ const MODALITIES: { api: string; label: MessageKey; desc: MessageKey; cta?: Mess
  *
  * Strength and weightlifting are wired up on mobile so far; the other types
  * are listed so the screen already has its final shape, marked "Soon".
+ *
+ * Your training focus (lib/trainingFocus.ts) comes first and is selected
+ * when you arrive, as long as it's available on mobile.
  */
 export default function StartWorkout() {
   const { t, intl } = useT()
@@ -41,7 +45,18 @@ export default function StartWorkout() {
   const haptic = useSessionPrefsStore((s) => s.haptic)
   const setHaptic = useSessionPrefsStore((s) => s.setHaptic)
   const liveSessionId = useWorkoutStore((s) => s.sessionId)
-  const [selected, setSelected] = useState('Strength')
+  // The focus's type, if mobile has it yet; otherwise Strength
+  const focus = useTrainingFocus()
+  const preferred = MODALITIES.find((m) => m.api === FOCUS_MODALITY[focus] && m.next)?.api ?? 'Strength'
+  const modalities = [...MODALITIES].sort((a, b) => Number(b.api === preferred) - Number(a.api === preferred))
+  const [selected, setSelected] = useState(preferred)
+  // The focus changed in Profile: select its type (state that follows a value
+  // is adjusted while rendering, not in an effect)
+  const [selectedFor, setSelectedFor] = useState(preferred)
+  if (selectedFor !== preferred) {
+    setSelectedFor(preferred)
+    setSelected(preferred)
+  }
   const chosen = MODALITIES.find((m) => m.api === selected) ?? MODALITIES[0]
 
   const today = new Date().toLocaleDateString(intl, { weekday: 'long', month: 'long', day: 'numeric' })
@@ -62,7 +77,7 @@ export default function StartWorkout() {
 
       <Eyebrow>{t('start.chooseTraining')}</Eyebrow>
       <View className="mb-3 gap-2.5">
-        {MODALITIES.map((m) => (
+        {modalities.map((m) => (
           <Pressable
             key={m.api}
             onPress={() => setSelected(m.api)}

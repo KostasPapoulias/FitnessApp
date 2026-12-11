@@ -8,18 +8,31 @@ import {
 import { Screen } from '../../../components/Screen'
 import { MessageKey, useT } from '../../../i18n'
 import { readinessTone } from '../../../lib/fatigueColors'
+import { useTrainingFocus } from '../../../lib/trainingFocus'
 import { aiService, Thread } from '../../../services/ai.service'
 import { settingsService } from '../../../services/settings.service'
 import { useFatigueStore } from '../../../store/useFatigueStore'
 
+type Prompt = { icon: (c: string) => ReactNode; key: MessageKey }
+
 /** Sent as the message itself, so it goes in the screen's language */
-const PROMPTS: { icon: (c: string) => ReactNode; key: MessageKey }[] = [
+const PROMPTS: Prompt[] = [
   { icon: (c) => <DumbbellIcon className={c} />, key: 'ai.promptTrainToday' },
   { icon: (c) => <MoonIcon className={c} />, key: 'ai.promptRest' },
   { icon: (c) => <TrendingUpIcon className={c} />, key: 'ai.promptProgress' },
   { icon: (c) => <FlameIcon className={c} />, key: 'ai.promptRecovery' },
-  { icon: (c) => <TargetIcon className={c} />, key: 'ai.promptGoal' },
+  { icon: (c) => <TargetIcon className={c} />, key: 'ai.promptFocusWorkout' },
   { icon: (c) => <ZapIcon className={c} />, key: 'ai.promptOvertraining' },
+]
+
+/** A weightlifter's: their lifts first, then recovery */
+const LIFTING_PROMPTS: Prompt[] = [
+  { icon: (c) => <DumbbellIcon className={c} />, key: 'ai.promptLiftToday' },
+  { icon: (c) => <TrendingUpIcon className={c} />, key: 'ai.promptLiftTrend' },
+  { icon: (c) => <TargetIcon className={c} />, key: 'ai.promptMisses' },
+  { icon: (c) => <ZapIcon className={c} />, key: 'ai.promptPr' },
+  { icon: (c) => <FlameIcon className={c} />, key: 'ai.promptRecovery' },
+  { icon: (c) => <MoonIcon className={c} />, key: 'ai.promptRest' },
 ]
 
 /**
@@ -33,6 +46,7 @@ export default function AiHub() {
   const { t, tn, intl } = useT()
   const readiness = useFatigueStore((s) => s.readinessScore)
   const muscles = useFatigueStore((s) => s.muscles)
+  const prompts = useTrainingFocus() === 'weightlifting' ? LIFTING_PROMPTS : PROMPTS
   const [threads, setThreads] = useState<Thread[] | null>(null)
   // When the list was read: "Today" / "2 days ago" are relative to it
   const [now, setNow] = useState(() => new Date())
@@ -122,7 +136,7 @@ export default function AiHub() {
 
       <Text className="mb-3 text-xs uppercase tracking-wider text-dark-300">{t('ai.quickQuestions')}</Text>
       <View className="mb-5 flex-row flex-wrap" style={{ gap: 8 }}>
-        {PROMPTS.map((p) => (
+        {prompts.map((p) => (
           <Pressable
             key={p.key}
             onPress={() => startChat(t(p.key))}

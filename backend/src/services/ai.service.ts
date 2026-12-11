@@ -13,6 +13,9 @@ import {
   createProposal, executeReadTool, isKnownTool, isWriteTool, toolsForChatCompletions,
 } from './ai-tools.service'
 import { log } from '../lib/logger'
+import { toChatText } from '../lib/chatText'
+import { TrainingFocus, focusOf } from '../lib/trainingFocus'
+import { focusBrief, mentionsLifts, weightliftingContext } from './ai-focus.service'
 
 /**
  * The live body-data block sent with each chat message: profile, equipment,
@@ -51,6 +54,9 @@ export const buildUserContext = async (userId: string): Promise<string> => {
   ])
 
   const age = resolveAge(profile?.birthDate, profile?.age)
+  const focus = focusOf(profile?.trainingFocus)
+  // A weightlifter's maxes ride along, so "what's my snatch?" needs no lookup
+  const lifting = focus === 'weightlifting' ? await weightliftingContext(userId) : ''
 
   // Last 3 sessions
   const recentSessions = await prisma.workoutSession.findMany({
@@ -78,12 +84,15 @@ quote only the value below.
 ## User Profile
 Name: ${profile?.name ?? 'Athlete'}
 Fitness level: ${fitnessLevel}
-Goal: ${profile?.goal ?? 'general fitness'}
+Training focus: ${FOCUS_LABEL[focus]}
+${profile?.trainingFocus == null && profile?.goal ? `Goal: ${profile.goal}` : ''}
 ${age != null ? `Age: ${age}` : ''}
 ${profile?.weight != null ? `Bodyweight: ${profile.weight} kg` : ''}
 ${profile?.trainingDaysPerWeek != null ? `Trains ${profile.trainingDaysPerWeek} days per week` : ''}
 ${profile?.experienceYears != null ? `Training experience: ${profile.experienceYears} years` : ''}
-
+${lifting ? `
+${lifting}
+` : ''}
 ## Available Equipment
 ${equipment.length > 0
   ? `They usually have: ${equipment.map(e => e.equipment.name).join(', ')}.
@@ -165,16 +174,34 @@ ${recentSessions.length > 0
   return context
 }
 
+/** How the data block names each focus */
+const FOCUS_LABEL: Record<TrainingFocus, string> = {
+  weightlifting: 'Olympic weightlifting (snatch, clean & jerk)',
+  bodybuilding: 'bodybuilding (muscle size and strength)',
+  calisthenics: 'calisthenics (bodyweight strength and skills)',
+  cardio: 'cardio (running, cycling, endurance)',
+  mixed: 'a mix of everything',
+}
+
+/** The persona plus the section for the athlete's focus */
+export const personaFor = (focus: TrainingFocus): string => {
+  const brief = focusBrief(focus)
+  return brief ? `${AI_PERSONA}\n\n${brief}` : AI_PERSONA
+}
+
 // Static coach instructions, pinned as the system message.
 export const AI_PERSONA = `
 You are SomaTrack AI — a personal fitness and recovery coach assistant.
 You have access to the user's real-time body data. Always use this data
 to give personalised, specific advice. Be encouraging but honest.
-Keep responses concise — this is a mobile app.
+Keep responses concise — this is a mobile app. Format for a chat bubble on a
+phone: short paragraphs and simple numbered or dashed lists; **bold** works.
+No tables, headings (#) or horizontal rules (---): they show as raw symbols.
 
 ## Looking things up
 You have tools for the athlete's catalogue, history, progress, volume,
-nutrition, sleep, saved plans and schedule. Use them rather than guessing, and
+weightlifting (maxes, lifting sessions, made and missed lifts), nutrition,
+sleep, saved plans and schedule. Use them rather than guessing, and
 rather than saying you cannot see something — if a question is about what they
 did or lifted, look it up first. Never state a weight, date or count you have
 not read from a tool or from the live data block.
@@ -430,11 +457,13 @@ export const sendMessage = async ({
   const client = getAiClient(provider)
 
   // AI data consent; a missing settings row reads as consent (the column default)
-  const settings = await prisma.settings.findUnique({
-    where: { userId },
-    select: { aiConsentEnabled: true },
-  })
+  const [settings, profile] = await Promise.all([
+    prisma.settings.findUnique({ where: { userId }, select: { aiConsentEnabled: true } }),
+    prisma.userProfile.findUnique({ where: { userId }, select: { trainingFocus: true } }),
+  ])
   const personalised = settings?.aiConsentEnabled ?? true
+  // Profile data too, so it shapes the coach only with consent
+  const focus = personalised ? focusOf(profile?.trainingFocus) : 'mixed'
 
   // Consent off: the body-data block is never built, so nothing personal is read
   const systemContext = personalised ? await buildUserContext(userId) : null
@@ -450,7 +479,7 @@ export const sendMessage = async ({
 
   // Persona as a real system message
   const messages: ChatCompletionMessageParam[] = [
-    { role: 'system', content: personalised ? AI_PERSONA : AI_PERSONA_NO_DATA },
+    { role: 'system', content: personalised ? personaFor(focus) : AI_PERSONA_NO_DATA },
     ...replayHistory.map(item => ({
       role: item.role === 'assistant' ? ('assistant' as const) : ('user' as const),
       content: item.content,
@@ -471,8 +500,12 @@ export const sendMessage = async ({
   // Tool results as plain text, for the salvage call
   const toolTranscript: string[] = []
 
-  // Set once from the athlete's own words; cleared as soon as a draft exists
-  const askedForProgram = personalised && wantsProgramCard(message)
+  // Set once from the athlete's own words; cleared as soon as a draft exists.
+  // Never for lifting: a weightlifting session is written out, not drafted as
+  // a card (lifts are logged after training), so forcing propose_workout
+  // would build exactly the card the brief forbids.
+  const liftingTalk = focus === 'weightlifting' || mentionsLifts(message)
+  const askedForProgram = personalised && wantsProgramCard(message) && !liftingTalk
   const maxRounds = askedForProgram ? DRAFT_TOOL_ROUNDS : MAX_TOOL_ROUNDS
 
   // A search has returned movements, so there is something to draft from
@@ -688,6 +721,9 @@ export const sendMessage = async ({
       model: modelName, toolCallsUsed, proposals: proposals.length,
     })
   }
+
+  // Tables, headings and rules rewritten for a chat bubble (lib/chatText.ts)
+  replyText = toChatText(replyText)
 
   const [, assistantMessage] = await prisma.$transaction([
     prisma.aIChat.create({

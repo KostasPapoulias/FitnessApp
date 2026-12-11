@@ -172,7 +172,16 @@ model UserProfile {
   gender       String?
   phoneNumber  String?
   fitnessLevel String?
+  /**
+   * Superseded by trainingFocus in the mobile app (Dec 2026); the web still sets it.
+   */
   goal         String?
+  /**
+   * What the athlete trains most, which orients the app and the coach:
+   * weightlifting | bodybuilding | calisthenics | cardio | mixed. Null reads
+   * as mixed.
+   */
+  trainingFocus String?
 
   birthDate           DateTime?
   /**

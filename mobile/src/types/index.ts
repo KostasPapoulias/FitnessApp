@@ -17,7 +17,10 @@ export interface UserProfile {
   height?: number
   gender?: string
   fitnessLevel?: string
+  /** Not asked on mobile any more (trainingFocus replaced it); the web still sets it */
   goal?: string
+  /** weightlifting | bodybuilding | calisthenics | cardio | mixed; null reads as mixed (lib/trainingFocus.ts) */
+  trainingFocus?: string | null
   birthDate?: string | null
   trainingDaysPerWeek?: number | null
   experienceYears?: number | null

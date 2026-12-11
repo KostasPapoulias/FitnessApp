@@ -7,6 +7,9 @@ import {
 import {
   CustomExerciseError, createCustomExercise, prepareCustomExercise,
 } from './custom-exercise.service'
+import { getInsights, getOverview, getWeightliftingSummary, loggableLifts } from './weightlifting-records.service'
+import { readableMaxes } from './ai-focus.service'
+import { focusOf } from '../lib/trainingFocus'
 
 /**
  * The AI coach's tools and its safety model.
@@ -36,6 +39,7 @@ const READ_TOOLS = [
   'get_recent_sleep',
   'list_templates',
   'list_scheduled',
+  'get_weightlifting',
 ] as const
 
 const WRITE_TOOLS = ['propose_workout', 'propose_schedule', 'propose_exercise'] as const
@@ -80,7 +84,10 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
           type: 'string',
           description: 'Name or part of a name, e.g. "romanian deadlift". Or a body region or muscle — "upper body", "legs", "push", "chest" — for the movements that train it.',
         },
-        modality: { type: 'string', description: 'One of Strength, Calisthenics, Cardio, WOD, Mobility.' },
+        modality: {
+          type: 'string',
+          description: 'One of Strength, Weightlifting, Calisthenics, Cardio, WOD, Mobility. Weightlifting is the Olympic lifts and their variants (snatch, clean, jerk, pulls, overhead squats).',
+        },
         muscle: { type: 'string', description: 'Muscle name, e.g. "Hamstrings".' },
         limit: { type: 'integer', description: 'Max results, default 15.' },
       },
@@ -96,6 +103,18 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
         days: { type: 'integer', description: 'How far back to look. Default 30, max 365.' },
         exerciseName: { type: 'string', description: 'Only sessions containing this exercise.' },
         limit: { type: 'integer', description: 'Max sessions, default 10.' },
+      },
+    },
+  },
+  {
+    name: 'get_weightlifting',
+    description:
+      'The athlete\'s Olympic weightlifting: experience, the max of each lift (and whether it is an estimate), recent lifting sessions set by set (weight, reps, reps made, how received, why missed), miss patterns, and how often they make lifts at each % of their max. Use for anything about the snatch, clean, jerk, their maxes, misses or what to lift next.',
+    parameters: {
+      type: 'object',
+      properties: {
+        days: { type: 'integer', description: 'Days of sessions to include, default 28, max 180 (at most 12 sessions).' },
+        lift: { type: 'string', description: 'Only sessions with this lift, e.g. "snatch" or "power clean".' },
       },
     },
   },
@@ -325,8 +344,24 @@ export const muscleQueryTargets = (query: string, muscleNames: string[]): string
 /** Impact at or above which a muscle counts as a movement's prime mover. */
 const PRIMARY_IMPACT = 0.7
 
-/** What a session is built from; stretches and cardio rank after these. */
+/**
+ * What a session is built from; stretches and cardio rank after these. A
+ * weightlifting-focused athlete builds from the Olympic lifts too.
+ */
 const LIFTING_MODALITIES = new Set(['Strength', 'Calisthenics'])
+const WEIGHTLIFTER_MODALITIES = new Set(['Strength', 'Calisthenics', 'Weightlifting'])
+
+/**
+ * A query that is just a kind of training ("weightlifting", "olympic lifts")
+ * lists that modality. Matched by name it found nothing — no exercise is
+ * called "weightlifting" — which is how the coach came to say it had no
+ * access to the lifts.
+ */
+const MODALITY_QUERIES: Record<string, string> = {
+  weightlifting: 'Weightlifting', 'olympic lifting': 'Weightlifting', 'olympic lifts': 'Weightlifting',
+  'olympic lift': 'Weightlifting', olympic: 'Weightlifting', oly: 'Weightlifting', 'olympic weightlifting': 'Weightlifting',
+  strength: 'Strength', calisthenics: 'Calisthenics', cardio: 'Cardio', wod: 'WOD', mobility: 'Mobility',
+}
 
 type FoundExercise = Prisma.ExerciseGetPayload<{
   include: { modality: true; muscleLinks: { include: { muscle: true } } }
@@ -338,12 +373,12 @@ type FoundExercise = Prisma.ExerciseGetPayload<{
  * before stretches unless the model asked for a modality.
  */
 const spreadAcrossMuscles = (
-  found: FoundExercise[], targets: string[], limit: number, liftsFirst: boolean
+  found: FoundExercise[], targets: string[], limit: number, firstTier: Set<string> | null
 ): FoundExercise[] => {
   const impactOn = (exercise: FoundExercise, muscle: string) =>
     exercise.muscleLinks.find(link => link.muscle.name === muscle)?.impactFactor ?? 0
   const tierOf = (exercise: FoundExercise) =>
-    liftsFirst && !LIFTING_MODALITIES.has(exercise.modality.name) ? 1 : 0
+    firstTier && !firstTier.has(exercise.modality.name) ? 1 : 0
 
   // Each movement is listed once, under the target it works hardest
   const byMuscle = new Map(targets.map(muscle => [muscle, [] as FoundExercise[]]))
@@ -376,6 +411,24 @@ const describeExercise = (exercise: FoundExercise) => ({
   muscles: exercise.muscleLinks.map(m => m.muscle.name),
 })
 
+/**
+ * Identical sets in a row as one line: ["39kg x3", "39kg x3", "39kg x3"] →
+ * ["39kg x3, 3 sets"]. Halves a lifting log's size for the model, and reads
+ * the way lifters write it.
+ */
+export const mergeRepeats = (lines: string[]): string[] => {
+  const out: string[] = []
+  let count = 0
+  lines.forEach((line, i) => {
+    count++
+    if (lines[i + 1] !== line) {
+      out.push(count > 1 ? `${line}, ${count} sets` : line)
+      count = 0
+    }
+  })
+  return out
+}
+
 // ── read execution ────────────────────────────────────────────────────────
 
 /** Run a read tool, scoped to `userId` from the verified token. */
@@ -391,6 +444,23 @@ export const executeReadTool = async (
       const modalityFilter = args.modality
         ? { modality: { name: { equals: String(args.modality), mode: 'insensitive' as const } } }
         : {}
+
+      const wholeModality = !args.modality && !args.muscle
+        ? MODALITY_QUERIES[query.toLowerCase().replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim()]
+        : undefined
+      if (wholeModality) {
+        const exercises = await prisma.exercise.findMany({
+          where: { modality: { name: wholeModality }, OR: [{ createdByUserId: null }, { createdByUserId: userId }] },
+          include: { modality: true, muscleLinks: { include: { muscle: true } } },
+          take: limit,
+          orderBy: { name: 'asc' },
+        })
+        return {
+          count: exercises.length,
+          note: `"${query}" names a kind of training: these are ${wholeModality} movements. Search a name ("snatch", "clean") to narrow it.`,
+          exercises: exercises.map(describeExercise),
+        }
+      }
 
       // A region or muscle ("upper body", "legs", "chest") is answered with the
       // movements that train it. An explicit muscle filter takes precedence.
@@ -410,7 +480,11 @@ export const executeReadTool = async (
           },
           include: { modality: true, muscleLinks: { include: { muscle: true } } },
         })
-        const exercises = spreadAcrossMuscles(found, targets, limit, !args.modality)
+        // Without a modality asked for, lifts rank before stretches and cardio
+        const profile = args.modality ? null : await prisma.userProfile.findUnique({ where: { userId }, select: { trainingFocus: true } })
+        const firstTier = args.modality ? null
+          : focusOf(profile?.trainingFocus) === 'weightlifting' ? WEIGHTLIFTER_MODALITIES : LIFTING_MODALITIES
+        const exercises = spreadAcrossMuscles(found, targets, limit, firstTier)
 
         return {
           count: exercises.length,
@@ -519,6 +593,65 @@ export const executeReadTool = async (
             })),
           })),
         })),
+      }
+    }
+
+    case 'get_weightlifting': {
+      const days = intArg(args.days, 28, 180)
+      const lift = typeof args.lift === 'string' ? args.lift.trim().toLowerCase() : ''
+      const [summary, sessions, insights, { lifts, added }] = await Promise.all([
+        getWeightliftingSummary(userId),
+        getOverview(userId, days, 12),
+        getInsights(userId),
+        loggableLifts(userId),
+      ])
+
+      // Names: the catalogue's, plus exercises the athlete added to their list
+      const names = new Map([...lifts].map(([id, l]) => [id, l.name]))
+      if (added.size > 0) {
+        const rows = await prisma.exercise.findMany({ where: { id: { in: [...added] } }, select: { id: true, name: true } })
+        rows.forEach(r => names.set(r.id, r.name))
+      }
+      const nameOf = (id: string) => names.get(id) ?? 'Unknown lift'
+
+      // One string per set keeps this compact: "85kg x2, made 1 (power), missed: forward"
+      const setLine = (s: { weight: number; reps: number; madeReps: number; receive: string | null; missReason: string | null }) =>
+        `${s.weight}kg x${s.reps}${s.madeReps < s.reps ? `, made ${s.madeReps}` : ''}${s.receive ? ` (${s.receive})` : ''}${s.missReason ? `, missed: ${s.missReason}` : ''}`
+
+      const shown = sessions
+        .map(session => ({
+          date: session.date.toISOString().slice(0, 10),
+          rpe: session.rpe,
+          ...(session.note ? { note: session.note } : {}),
+          lifts: session.lifts
+            .map(l => ({
+              lift: l.complex ? l.complex.parts.map(p => `${nameOf(p.exerciseId)} x${p.reps}`).join(' + ') : nameOf(l.exerciseId),
+              ...(l.feel ? { feel: l.feel } : {}),
+              sets: mergeRepeats(l.sets.map(setLine)),
+            }))
+            .filter(l => !lift || l.lift.toLowerCase().includes(lift)),
+        }))
+        .filter(session => session.lifts.length > 0)
+
+      return {
+        experience: summary.experience ?? 'not answered',
+        maxes: readableMaxes(summary.maxes),
+        note: 'Weights in kg. A % is only ever of the same lift family\'s max.',
+        sessions: shown,
+        ...(shown.length === 0 ? { hint: `No lifting logged in the last ${days} days${lift ? ` with "${args.lift}"` : ''}.` } : {}),
+        misses: {
+          lastDays: insights.days,
+          ...insights.misses,
+          byLift: insights.misses.byLift.map(m => ({ lift: nameOf(m.exerciseId), missed: m.missed })),
+        },
+        // How often they make classic singles at each % of the max
+        comfort: insights.comfort
+          .map(c => ({
+            lift: nameOf(c.exerciseId),
+            comfortableUpTo: c.comfortFrom,
+            bands: c.bands.filter(b => b.attempts > 0).map(b => `${b.from}-${b.to}%: ${b.made}/${b.attempts} made`),
+          }))
+          .filter(c => c.bands.length > 0),
       }
     }
 

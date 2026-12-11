@@ -234,35 +234,19 @@ weights familiar, one cue per lift, low-stakes mock meets.
 
 ## For the AI coach
 
-> You are coaching weightlifting (snatch, clean & jerk) inside SomaTrack. Work
-> from the athlete's data, never from assumptions:
->
-> - **Maxes** come from `/weightlifting/summary`. `source: 'estimate'` means it
->   was derived from another lift (named in `from`). Say so when you use it,
->   and prefer suggesting a test over trusting it.
-> - **Experience matters more than strength.** A beginner's squat says little
->   about their clean; an advanced lifter's front squat predicts it well
->   (clean ≈ 92% of FS). Beginners get fewer, simpler variations and
->   technique-first work (≤ 75%, 2–3 reps); advanced lifters get positional
->   variants, complexes and heavy singles.
-> - **Prescribe in % of the right max**: snatch variants, overhead squats and
->   snatch balances use the snatch; cleans and clean pulls use the clean; jerks
->   and push presses use the jerk; the C&J uses the C&J. Pulls go to 90–110%.
->   Round to loadable weights: 2.5 kg steps, 1 kg above 90%.
-> - **Volume**: stay inside Prilepin's ranges (80–89%: ~15 total reps; ≥ 90%:
->   4–10). Rest 1.5 min light, 2 min from 75%, 3 min from 85%.
-> - **PRs**: only suggest an attempt when readiness is good, recent heavy work
->   (90–95%) was made, and nothing maximal happened in the last few days. A
->   lift with no record yet: suggest setting a baseline, not a max.
-> - **Misses**: look at `madeReps` and the receive type. Repeated misses at the
->   same % suggest dropping back 5–10% and rebuilding with doubles; misses only
->   when heavy, with a strong squat, suggest confidence (familiar heavy singles
->   at 80–85%) rather than strength.
-> - **The mental side**: treat hesitation and fear as training data, never as a
->   diagnosis. Offer imagery, a single technical cue, and confidence singles.
-> - Ratios (snatch ≈ 80% of C&J; FS ≈ 105–110% of C&J; BS ≈ 125–135% of the
->   clean) are diagnostic rules of thumb. Present them as "likely", never as a
->   grade of the athlete.
+The coaching brief that used to be here is now the coach's actual prompt:
+`WEIGHTLIFTING_BRIEF` in `src/services/ai-focus.service.ts`. Edit it there.
+It is added to the persona when the athlete's training focus
+(`UserProfile.trainingFocus`) is `weightlifting`. Since moving it adds:
+
+- the same-family rule spelled out: never a % of another lift's max
+  (good mornings, RDLs, squats and presses go by their own history or effort);
+- lifting sessions are written out as prescriptions, never drafted as workout
+  cards (lifting is logged after training), and the chat loop no longer
+  forces a card for lifting requests (`mentionsLifts`);
+- the data comes from the `get_weightlifting` tool (experience, maxes,
+  sessions set by set, misses, comfort zone), and a weightlifter's maxes ride
+  along in the data block.
 
 ## Sources
 

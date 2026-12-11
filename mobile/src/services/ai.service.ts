@@ -17,9 +17,14 @@ export interface Thread {
 }
 
 export const aiService = {
-  /** `newThread`: the server creates the thread with this first message */
+  /**
+   * `newThread`: the server creates the thread with this first message.
+   * Its own timeout: a reply runs several model rounds (search, then draft a
+   * card) and took ~35 s with Nemotron Ultra, near api.ts's 45 s default. On
+   * a timeout the server still saves the reply, but the phone would say "offline".
+   */
   sendMessage: async (message: string, threadId?: string, newThread?: boolean) => {
-    const res = await api.post('/ai/chat', { message, threadId, newThread })
+    const res = await api.post('/ai/chat', { message, threadId, newThread }, { timeout: 120_000 })
     return res.data.data as { reply: string; threadId: string; proposals: AiProposal[] }
   },
 

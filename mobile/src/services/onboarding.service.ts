@@ -1,3 +1,4 @@
+import type { TrainingFocus } from '../lib/trainingFocus'
 import api from './api'
 
 export interface EquipmentOption {
@@ -38,7 +39,7 @@ export interface OnboardingAnswers {
   heightCm: number
   weightKg: number
   fitnessLevel: 'beginner' | 'intermediate' | 'advanced'
-  goal: 'hypertrophy' | 'strength' | 'endurance' | 'weight_loss'
+  trainingFocus: TrainingFocus
   trainingDaysPerWeek?: number
   experienceYears?: number
 }

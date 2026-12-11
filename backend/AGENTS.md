@@ -25,10 +25,10 @@ Env: copy `.env.example` to `.env`. Only `DATABASE_URL` and `JWT_SECRET` (32+ ch
 ## Domain map (services/)
 
 - **Workout logging:** `workout-*`, `session-scoring`, `starting-load`, `training-load`, `training-constraints`. Set types are separate tables: `SetStrength`, `SetCalisthenics`, `SetCardio` (+ `RunTrack`), `SetWOD`, `SetMobility`.
-- **Weightlifting:** `weightlifting` (pure rules: options, bests, PRs, max estimates) and `weightlifting-records` (database side). A lift set is a STRENGTH set plus a `SetLift` row (made reps, start, receive). Design, coaching sources and the AI-coach brief are in `WEIGHTLIFTING.md`.
+- **Weightlifting:** `weightlifting` (pure rules: options, bests, PRs, max estimates) and `weightlifting-records` (database side). A lift set is a STRENGTH set plus a `SetLift` row (made reps, start, receive). Design and coaching sources are in `WEIGHTLIFTING.md`; the AI-coach brief is code now (`services/ai-focus.service.ts`).
 - **Fatigue / readiness:** `fatigue*`, `readiness`, `sleep-readiness`. Tuning constants live in `prisma/fatigue-tuning.ts`.
 - **Templates and scheduling:** `template`.
-- **AI coach:** `ai`, `ai-tools` (tool calling), `ai-budget`. The provider is any OpenAI-compatible API, chosen by `AI_PROVIDER` in `lib/aiProvider.ts`. Re-run `scripts/compare-ai-models.ts` before changing the default model.
+- **AI coach:** `ai`, `ai-tools` (tool calling, incl. `get_weightlifting`), `ai-budget`, `ai-focus` (a brief per training focus; the weightlifting brief lives there). The athlete's focus is `UserProfile.trainingFocus` (`lib/trainingFocus.ts`). The provider is any OpenAI-compatible API, chosen by `AI_PROVIDER` in `lib/aiProvider.ts`. Re-run `scripts/compare-ai-models.ts` before changing the default model.
 - **Notifications:** `notification-*`. Sending is web-push today (`lib/webpush.ts`). The mobile app will need Expo push tokens.
 - **Exercise catalogue:** `exercise-catalogue`, `custom-exercise`. Source data is `prisma/exercise-catalogue.ts`, GIFs are in `public/exercises/`.
 

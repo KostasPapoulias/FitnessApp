@@ -2,6 +2,7 @@ import { Response } from 'express'
 import prisma from '../lib/prisma'
 import { AuthRequest } from '../server'
 import { log } from '../lib/logger'
+import { TRAINING_FOCUSES, isTrainingFocus } from '../lib/trainingFocus'
 
 // New-user onboarding. The required stage collects what the fatigue model
 // needs (bodyweight above all) and gates the app; the optional stage
@@ -69,7 +70,7 @@ export const completeOnboarding = async (req: AuthRequest, res: Response) => {
   try {
     const {
       name, sex, birthDate, heightCm, weightKg,
-      fitnessLevel, goal, trainingDaysPerWeek, experienceYears,
+      fitnessLevel, goal, trainingFocus, trainingDaysPerWeek, experienceYears,
     } = req.body
 
     const errors: string[] = []
@@ -101,8 +102,12 @@ export const completeOnboarding = async (req: AuthRequest, res: Response) => {
       errors.push('fitnessLevel must be one of: ' + FITNESS_LEVELS.join(', '))
     }
 
-    if (!GOALS.includes(goal)) {
+    // Optional: the mobile app asks for a training focus instead (the web still sends a goal)
+    if (goal != null && !GOALS.includes(goal)) {
       errors.push('goal must be one of: ' + GOALS.join(', '))
+    }
+    if (trainingFocus != null && !isTrainingFocus(trainingFocus)) {
+      errors.push('trainingFocus must be one of: ' + TRAINING_FOCUSES.join(', '))
     }
 
     // Optional within the required stage
@@ -135,7 +140,9 @@ export const completeOnboarding = async (req: AuthRequest, res: Response) => {
       height: heightCm,
       weight: weightKg,
       fitnessLevel,
-      goal,
+      // Only what was sent, so re-running onboarding from one client doesn't wipe the other's answer
+      ...(goal != null ? { goal } : {}),
+      ...(trainingFocus != null ? { trainingFocus } : {}),
       trainingDaysPerWeek: trainingDaysPerWeek ?? null,
       experienceYears: experienceYears ?? null,
       // Re-running onboarding keeps the original completion stamp

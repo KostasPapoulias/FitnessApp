@@ -12,6 +12,8 @@ import {
   OnboardingAnswers, feetInchesToCm, lbToKg, onboardingService,
 } from "../../services/onboarding.service";
 import { CakeIcon, ScaleIcon, TargetIcon } from "../../components/icons";
+import { FocusChoices } from "../../components/profile/FocusChoices";
+import { TrainingFocus } from "../../lib/trainingFocus";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useThemeColors } from "../../theme/useThemeColors";
 
@@ -20,18 +22,20 @@ import { useThemeColors } from "../../theme/useThemeColors";
  * one question per step, submitted only at the end. Numeric fields hold
  * strings (Number('') is 0); parsing happens on validate and submit.
  *
+ * Steps: intro, training focus (what they train most: it orients the app and
+ * the coach), about you, body, experience. The old "goal" step is gone from
+ * mobile.
+ *
  * No navigate() at the end: submit refreshes the user, `onboardingCompletedAt`
  * appears, and the root layout's Stack.Protected switches to the tabs.
  */
 
 type Sex = OnboardingAnswers["sex"];
 type Level = OnboardingAnswers["fitnessLevel"];
-type Goal = OnboardingAnswers["goal"];
 
 // Values only; labels are dictionary keys built from them.
 const SEXES: Sex[] = ["male", "female", "other", "prefer_not_to_say"];
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced"];
-const GOALS: Goal[] = ["hypertrophy", "strength", "endurance", "weight_loss"];
 const TOTAL_STEPS = 5;
 
 export default function Onboarding() {
@@ -58,7 +62,7 @@ export default function Onboarding() {
   const [lb, setLb] = useState("");
 
   const [level, setLevel] = useState<Level | null>(null);
-  const [goal, setGoal] = useState<Goal | null>(null);
+  const [focus, setFocus] = useState<TrainingFocus | null>(null);
   const [daysPerWeek, setDaysPerWeek] = useState<number | null>(null);
   const [experienceYears, setExperienceYears] = useState("");
 
@@ -86,10 +90,10 @@ export default function Onboarding() {
   const canAdvance = (): boolean => {
     switch (step) {
       case 0: return true;
-      case 1: return sex !== null && birth.date !== null;
-      case 2: return measurements.heightCm !== null && measurements.weightKg !== null;
-      case 3: return level !== null;
-      case 4: return goal !== null;
+      case 1: return focus !== null;
+      case 2: return sex !== null && birth.date !== null;
+      case 3: return measurements.heightCm !== null && measurements.weightKg !== null;
+      case 4: return level !== null;
       default: return false;
     }
   };
@@ -105,7 +109,7 @@ export default function Onboarding() {
         heightCm: Math.round(measurements.heightCm! * 10) / 10,
         weightKg: Math.round(measurements.weightKg! * 10) / 10,
         fitnessLevel: level!,
-        goal: goal!,
+        trainingFocus: focus!,
         ...(daysPerWeek != null ? { trainingDaysPerWeek: daysPerWeek } : {}),
         ...(years != null ? { experienceYears: years } : {}),
       });
@@ -155,6 +159,12 @@ export default function Onboarding() {
           {step === 0 && <IntroStep name={user?.profile?.name} />}
 
           {step === 1 && (
+            <Step title={t("onboarding.focusTitle")} subtitle={t("onboarding.focusSubtitle")}>
+              <FocusChoices value={focus} onChange={setFocus} />
+            </Step>
+          )}
+
+          {step === 2 && (
             <Step title={t("onboarding.aboutTitle")} subtitle={t("onboarding.aboutSubtitle")}>
               <View className="gap-2">
                 {SEXES.map((o) => (
@@ -173,7 +183,7 @@ export default function Onboarding() {
             </Step>
           )}
 
-          {step === 2 && (
+          {step === 3 && (
             <Step title={t("onboarding.bodyTitle")} subtitle={t("onboarding.bodySubtitle")}>
               {imperial ? (
                 <>
@@ -200,7 +210,7 @@ export default function Onboarding() {
             </Step>
           )}
 
-          {step === 3 && (
+          {step === 4 && (
             <Step title={t("onboarding.experienceTitle")} subtitle={t("onboarding.experienceSubtitle")}>
               <View className="gap-2">
                 {LEVELS.map((o) => (
@@ -237,16 +247,6 @@ export default function Onboarding() {
             </Step>
           )}
 
-          {step === 4 && (
-            <Step title={t("onboarding.goalTitle")} subtitle={t("onboarding.goalSubtitle")}>
-              <View className="gap-2">
-                {GOALS.map((o) => (
-                  <Choice key={o} selected={goal === o} onPress={() => setGoal(o)}
-                          label={t(`goal.${o}`)} blurb={t(`goal.${o}Blurb`)} />
-                ))}
-              </View>
-            </Step>
-          )}
         </ScrollView>
 
         {error ? <Text className="mb-3 mt-3 text-sm text-brand-red">{error}</Text> : null}
@@ -327,7 +327,7 @@ function IntroStep({ name }: { name?: string }) {
       <View className="mt-8 gap-3">
         <IntroPoint icon={<ScaleIcon className={INTRO_ICON} />} text={t("onboarding.pointWeight")} />
         <IntroPoint icon={<CakeIcon className={INTRO_ICON} />} text={t("onboarding.pointAge")} />
-        <IntroPoint icon={<TargetIcon className={INTRO_ICON} />} text={t("onboarding.pointGoal")} />
+        <IntroPoint icon={<TargetIcon className={INTRO_ICON} />} text={t("onboarding.pointFocus")} />
       </View>
     </View>
   );
