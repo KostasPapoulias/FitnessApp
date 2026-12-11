@@ -6,7 +6,7 @@
 
 services:
   - type: web
-    name: somatrack-api
+    name: somatrack-api-eu
     region: frankfurt
     runtime: node
     plan: free
