@@ -5,6 +5,7 @@ import { apiErrorMessage } from '../../lib/apiError'
 import { aiService } from '../../services/ai.service'
 import { AiProposal } from '../../types'
 import { CalendarIcon, DumbbellIcon, PencilIcon } from '../icons'
+import { WodProposalCard } from './WodProposalCard'
 
 const fmtWhen = (iso: string, intl: string) =>
   new Date(iso).toLocaleString(intl, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -18,7 +19,14 @@ const fmtWhen = (iso: string, intl: string) =>
  * exercise" button, because Plans and the exercise page aren't on mobile
  * yet. The card says it was added and stays readable.
  */
-export function ProposalCard({ proposal, onResolved }: { proposal: AiProposal; onResolved: (id: string) => void }) {
+export function ProposalCard(props: { proposal: AiProposal; onResolved: (id: string) => void }) {
+  // A WOD card works differently (start, log, edit, save): its own component
+  return props.proposal.kind === 'create_wod' && props.proposal.wod
+    ? <WodProposalCard {...props} />
+    : <PlanProposalCard {...props} />
+}
+
+function PlanProposalCard({ proposal, onResolved }: { proposal: AiProposal; onResolved: (id: string) => void }) {
   const { t, intl } = useT()
   const isExercise = proposal.kind === 'create_exercise'
   const [busy, setBusy] = useState(false)

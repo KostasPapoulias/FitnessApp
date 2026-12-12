@@ -46,7 +46,8 @@ export const aiService = {
   /** Apply a drafted card: the only way an AI suggestion becomes real data */
   acceptProposal: async (proposalId: string) => {
     const res = await api.post(`/ai/proposals/${proposalId}/accept`)
-    return res.data.data as { kind: AiProposal['kind'] }
+    // create_wod also answers with the saved WOD
+    return res.data.data as { kind: AiProposal['kind']; wod?: { id: string } }
   },
 
   rejectProposal: async (proposalId: string) => {

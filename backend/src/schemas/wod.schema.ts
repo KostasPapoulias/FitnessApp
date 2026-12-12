@@ -61,6 +61,8 @@ export const logResultSchema = z.object({
   notes: notes.nullish(),
   /** Also keep it in "My WODs" (a new WOD, not a benchmark or saved one) */
   save: z.boolean().optional(),
+  /** Where that saved WOD came from */
+  source: z.enum(WOD_SOURCES).optional(),
 })
 
 export const resultsQuerySchema = z.object({

@@ -93,9 +93,15 @@ export default function WodHome() {
           <Text className="text-xs text-black/70">{t('wod.newSub')}</Text>
         </View>
       </Pressable>
-      {/* Phases 2 and 3: the coach writes one, a photo of the board reads one */}
+      {/* The coach writes one (its card opens it here); a photo of the board is next */}
       <View className="mt-2.5 flex-row gap-2.5">
-        <Soon label={t('wod.fromCoach')} icon={<SparkleIcon className="h-4 w-4 text-dark-300" />} />
+        <Pressable
+          onPress={() => router.push({ pathname: '/ai/[threadId]', params: { threadId: 'new', ask: t('wod.coachAsk') } })}
+          className="flex-1 flex-row items-center gap-2 rounded-card border border-dark-600 bg-dark-800 px-3 py-2.5 active:opacity-70"
+        >
+          <SparkleIcon className="h-4 w-4 text-brand-teal" />
+          <Text className="flex-1 text-xs font-semibold text-dark-100" numberOfLines={1}>{t('wod.fromCoach')}</Text>
+        </Pressable>
         <Soon label={t('wod.fromPhoto')} />
       </View>
 

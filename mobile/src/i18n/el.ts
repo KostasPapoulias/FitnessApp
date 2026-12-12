@@ -1774,4 +1774,16 @@ export const el: Record<MessageKey, string> = {
   'wod.firstTime': 'Πρώτη φορά: αυτό είναι το σκορ προς κατάρριψη.',
   'wod.inCalendar': 'Αποθηκεύτηκε στο ημερολόγιο και μετράει στην κόπωση των μυών.',
   'wod.done': 'Τέλος',
+
+  //  Κάρτα WOD στη συζήτηση με τον coach
+  'wodCard.label': 'WOD ΑΠΟ ΤΟΝ COACH',
+  'wodCard.saved': 'WOD · ΣΤΑ WOD ΜΟΥ',
+  'wodCard.edit': 'Άλλαξέ το πρώτα',
+  'wodCard.save': 'Αποθήκευση στα WOD μου',
+  'wodCard.inMyWods': 'Στα WOD μου',
+  'wodCard.expired': 'Πολύ παλιό για αποθήκευση· ρώτα ξανά',
+  'wodCard.runningTitle': 'Τρέχει ήδη ένα WOD',
+  'wodCard.runningBody': 'Αν ανοίξεις αυτό, εκείνο που τρέχει τελειώνει χωρίς να αποθηκευτεί.',
+  'wodCard.replace': 'Άνοιξε αυτό',
+  'wod.coachAsk': 'Γράψε μου ένα WOD για σήμερα, ανάλογα με το πόσο έχω αποκατασταθεί και τα πρόσφατα WOD μου.',
 }

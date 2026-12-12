@@ -21,6 +21,8 @@ export interface LogWodInput {
   notes?: string | null
   /** Also keep a new WOD in "My WODs" */
   save?: boolean
+  /** Where that saved WOD came from */
+  source?: SavedWod['source']
 }
 
 export interface LoggedWod {

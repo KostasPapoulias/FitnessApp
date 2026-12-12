@@ -231,3 +231,112 @@ export function wodSetWrites(spec: WodSpec, score: WodScore, durationSec: number
     }]
   })
 }
+
+// ── reading movement names ─────────────────────────────────────────────────
+
+/**
+ * A movement name as a lookup key: case, spaces, hyphens and a plural "s"
+ * don't matter ("Pull-ups" = "pull up" = "PULLUP").
+ */
+export const movementKey = (name: string): string =>
+  name.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '').replace(/s$/, '')
+
+/**
+ * How boxes write movements, and the catalogue exercise each one means.
+ * Checked before the catalogue's own names, because a few of those mean
+ * something else in a WOD: the catalogue's "Air Bike" is the bicycle crunch,
+ * on a whiteboard it's the fan bike. A test checks every target exists.
+ */
+const ALIASES: Record<string, string> = {
+  'Thruster': 'Barbell Thruster',
+  'DB Thruster': 'Dumbbell Thruster',
+  'Deadlift': 'Barbell Deadlift',
+  'Squat': 'Air Squat',
+  'Back Squat': 'Barbell Full Squat',
+  'Front Squat': 'Barbell Front Squat',
+  'Overhead Squat': 'Barbell Overhead Squat',
+  'OHS': 'Barbell Overhead Squat',
+  'Row': 'Rowing',
+  'Rower': 'Rowing',
+  'Row Erg': 'Rowing',
+  'C2 Row': 'Rowing',
+  'Ski': 'Ski Erg',
+  'SkiErg': 'Ski Erg',
+  'Bike': 'Assault Bike',
+  'Air Bike': 'Assault Bike',
+  'Echo Bike': 'Assault Bike',
+  'Fan Bike': 'Assault Bike',
+  'Bike Erg': 'Assault Bike',
+  'Running': 'Run',
+  'Kipping Pull-Up': 'Pull-Up',
+  'Butterfly Pull-Up': 'Pull-Up',
+  'C2B': 'Chest-to-Bar Pull-Up',
+  'CTB': 'Chest-to-Bar Pull-Up',
+  'Chest to Bar': 'Chest-to-Bar Pull-Up',
+  'T2B': 'Toes-to-Bar',
+  'TTB': 'Toes-to-Bar',
+  'DU': 'Double Under',
+  'Single Under': 'Jump Rope',
+  'Skip': 'Jump Rope',
+  'WB': 'Wall Ball',
+  'Wall Ball Shot': 'Wall Ball',
+  'KB Swing': 'Kettlebell Swing',
+  'KBS': 'Kettlebell Swing',
+  'American KB Swing': 'Kettlebell Swing',
+  'Russian KB Swing': 'Kettlebell Swing',
+  'HSPU': 'Handstand Push-Up',
+  'MU': 'Muscle Up',
+  'Ring Muscle-Up': 'Muscle Up',
+  'BMU': 'Bar Muscle-Up',
+  'BJ': 'Box Jump',
+  'BBJO': 'Burpee Box Jump Over',
+  'AbMat Sit-Up': 'Sit-Up',
+  'Lunge': 'Walking Lunge',
+  'C&J': 'Clean and Jerk',
+  'CJ': 'Clean and Jerk',
+  'Squat Clean': 'Clean',
+  'PC': 'Power Clean',
+  'HPC': 'Hang Power Clean',
+  'PS': 'Power Snatch',
+  'Squat Snatch': 'Snatch',
+  'DB Snatch': 'Dumbbell One Arm Snatch',
+  'Dumbbell Snatch': 'Dumbbell One Arm Snatch',
+  'Push Press': 'Barbell Push Press',
+  'Strict Press': 'Barbell Strict Press',
+  'Shoulder Press': 'Barbell Strict Press',
+  'Press': 'Barbell Strict Press',
+  'Pistol': 'Single Leg Squat (Pistol) Male',
+  'Dip': 'Ring Dips',
+  'Ring Dip': 'Ring Dips',
+  'HS Walk': 'Handstand Walk',
+  'Farmers Carry': 'Farmers Walk',
+  "Farmer's Carry": 'Farmers Walk',
+  "Farmer's Walk": 'Farmers Walk',
+  'Goblet Squat': 'Dumbbell Goblet Squat',
+  'Box Step-Up': 'Dumbbell Step-Up',
+  'Step-Up': 'Dumbbell Step-Up',
+}
+
+const ALIAS_BY_KEY = new Map(Object.entries(ALIASES).map(([from, to]) => [movementKey(from), to]))
+
+/** The catalogue names the aliases point to (for the test) */
+export const ALIAS_TARGETS = [...new Set(Object.values(ALIASES))]
+
+/**
+ * The exercise a written movement means, from `byKey` (the athlete's
+ * exercises by movementKey of their name), or null: then it stays a text
+ * line, part of the WOD but not of fatigue.
+ */
+export function matchMovement<E>(name: string, byKey: Map<string, E>): E | null {
+  const key = movementKey(name)
+  const alias = ALIAS_BY_KEY.get(key)
+  return (alias ? byKey.get(movementKey(alias)) : undefined) ?? byKey.get(key) ?? null
+}
+
+/** A score in words, for the coach: "4:05", "17 rounds + 2 reps", "capped at 2 rounds + 5 reps" */
+export function scoreWords(format: WodFormat, s: WodScore): string {
+  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+  const rounds = `${s.rounds ?? 0} ${format === 'emom' || format === 'intervals' || format === 'deathby' ? 'intervals' : 'rounds'}${s.reps ? ` + ${s.reps} reps` : ''}`
+  if (format === 'fortime') return s.finished !== false ? clock(s.timeSec ?? 0) : `capped at ${rounds}`
+  return rounds
+}

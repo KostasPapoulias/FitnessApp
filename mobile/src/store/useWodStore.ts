@@ -27,6 +27,8 @@ export interface WodDraft {
   benchmark?: string | null
   /** Changed since it was opened (a saved one can be updated) */
   edited?: boolean
+  /** Where a new one came from, kept when it's saved ('coach' = drafted in the AI chat) */
+  source?: 'manual' | 'photo' | 'coach'
 }
 
 export interface LiveRun {

@@ -13,7 +13,7 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { wantsProgramCard } from './ai.service'
+import { wantsProgramCard, wantsWod } from './ai.service'
 
 describe('wantsProgramCard', () => {
   test('catches a request for a program', () => {
@@ -73,5 +73,26 @@ describe('wantsProgramCard', () => {
     // The two words that made the first draft of this regex too eager
     assert.equal(wantsProgramCard('i plan to bulk this winter'), false)
     assert.equal(wantsProgramCard('how was this session compared to last?'), false)
+  })
+})
+
+describe('wantsWod', () => {
+  test('matches asks for a WOD, in English and Greek', () => {
+    for (const message of [
+      'give me a 20 min AMRAP', 'can you make me a WOD for today', 'I want an EMOM with burpees',
+      'suggest a metcon, legs are tired', 'need a quick tabata', 'save it as a wod',
+      'φτιάξε μου ένα WOD', 'θέλω ένα AMRAP 15 λεπτών',
+    ]) {
+      assert.equal(wantsWod(message), true, message)
+    }
+  })
+
+  test('leaves questions about WODs alone', () => {
+    for (const message of [
+      'how did my last WOD go?', 'what was my best AMRAP score', 'is crossfit bad for my knees?',
+      'give me a back workout', 'πώς πήγε το WOD μου;',
+    ]) {
+      assert.equal(wantsWod(message), false, message)
+    }
   })
 })

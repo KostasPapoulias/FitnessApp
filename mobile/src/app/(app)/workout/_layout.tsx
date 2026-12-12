@@ -48,6 +48,13 @@ import { useThemeColors } from '../../../theme/useThemeColors'
  * there and the back swipe works from the edge only; wl-chart is a modal that
  * closes with Done, so a scrub can never dismiss it.
  */
+/**
+ * The Start screen is always at the bottom of the stack, also when another
+ * tab opens a screen here directly (the coach's WOD card opens wod-live), so
+ * Back and "Done" always have somewhere to go.
+ */
+export const unstable_settings = { initialRouteName: 'index' }
+
 export default function WorkoutStack() {
   const { t } = useT()
   const colors = useThemeColors()

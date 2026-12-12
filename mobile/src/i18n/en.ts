@@ -1778,6 +1778,18 @@ export const en = {
   'wod.firstTime': 'Your first time: this is the score to beat.',
   'wod.inCalendar': 'Saved to your calendar, and counted in muscle fatigue.',
   'wod.done': 'Done',
+
+  //  WOD card in the AI chat
+  'wodCard.label': 'WOD FROM YOUR COACH',
+  'wodCard.saved': 'WOD · IN MY WODS',
+  'wodCard.edit': 'Edit first',
+  'wodCard.save': 'Save to My WODs',
+  'wodCard.inMyWods': 'In My WODs',
+  'wodCard.expired': 'Too old to save; ask again',
+  'wodCard.runningTitle': 'A WOD is running',
+  'wodCard.runningBody': 'Opening this one ends the one on the clock without saving it.',
+  'wodCard.replace': 'Open this one',
+  'wod.coachAsk': 'Write me a WOD for today, based on how recovered I am and my recent WODs.',
 } as const
 
 export type MessageKey = keyof typeof en

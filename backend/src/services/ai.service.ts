@@ -247,6 +247,22 @@ If search_exercises returns nothing, do not stop and apologise. Read its hint,
 search again with one distinctive word, and only if that also fails tell them
 the movement is not in the catalogue and offer propose_exercise.
 
+## WODs
+For a WOD, metcon, AMRAP, EMOM, Tabata, chipper or a benchmark (Fran, Cindy,
+Murph…), draft it with propose_wod — never propose_workout, and never as prose
+only. Even for a weightlifter: a WOD is not a lifting session. The card lets
+them start it live on the app's timer, log their result afterwards, or save it.
+  - Call get_wod_history first when it helps pitch the WOD: their recent scores,
+    how hard they felt, and their benchmark bests.
+  - A named benchmark: pass only "benchmark" and the app fills in the standard
+    workout at their Rx loads.
+  - Every WOD needs its timing: an AMRAP its length, an EMOM its number of
+    intervals; give a for-time WOD a sensible cap.
+  - Loads in kg at the Rx for their gender, with a scaling option in a note or
+    in your reply. Write movements by their usual names.
+  - Say in a line what the stimulus is (sprint, grinder, engine work) and how
+    to pace it.
+
 ## Movements the catalogue does not have
 If search_exercises cannot find something they want to train, you may draft it
 with propose_exercise. Before you do:
@@ -334,6 +350,24 @@ const WANTS_PROGRAM = new RegExp(
 )
 
 export const wantsProgramCard = (message: string): boolean => WANTS_PROGRAM.test(message)
+
+/**
+ * Does this message ask for a WOD? A WOD word AND an ask (or "save it"):
+ * "how did my last WOD go" names a WOD but asks for nothing, and forcing a
+ * draft there would answer a question with a card. When it matches, the
+ * draft the loop steers toward is propose_wod, not propose_workout.
+ */
+const WOD_WORDS = /\bwods?\b|metcon|amrap|emom|tabata|for time|crossfit|cross fit|chipper|death by|κρόσφιτ|κροσφιτ|μετκον/i
+const WOD_ASK = new RegExp(
+  [
+    '\\b(give|make|build|create|suggest|design|write|program|plan|need|want|another|new|got any|have any)\\b',
+    'send it|save it|make (a|the) card',
+    'θέλω|φτιάξ|δώσ|πρότεινε|ετοίμασε|γράψε|κάνε μου|κάρτα|στείλ',
+  ].join('|'),
+  'i',
+)
+
+export const wantsWod = (message: string): boolean => WOD_WORDS.test(message) && WOD_ASK.test(message)
 
 /** Reply when the model staged a draft but wrote no prose. */
 const FALLBACK_WITH_PROPOSAL = 'I have put a draft together — have a look and tap it if it works for you.'
@@ -505,7 +539,10 @@ export const sendMessage = async ({
   // a card (lifts are logged after training), so forcing propose_workout
   // would build exactly the card the brief forbids.
   const liftingTalk = focus === 'weightlifting' || mentionsLifts(message)
-  const askedForProgram = personalised && wantsProgramCard(message) && !liftingTalk
+  // A WOD is drafted with propose_wod, lifts in it or not
+  const wodTalk = personalised && wantsWod(message)
+  const askedForProgram = personalised && (wodTalk || (wantsProgramCard(message) && !liftingTalk))
+  const draftTool = wodTalk ? 'propose_wod' : 'propose_workout'
   const maxRounds = askedForProgram ? DRAFT_TOOL_ROUNDS : MAX_TOOL_ROUNDS
 
   // A search has returned movements, so there is something to draft from
@@ -552,9 +589,10 @@ export const sendMessage = async ({
      * have returned movements, the second-to-last round names propose_workout,
      * leaving the last round to describe the draft in prose.
      */
-    const forceDraft = mustDraft && foundExercises && round === maxRounds - 2
+    // A WOD needs no search first: its movement names are matched by the server
+    const forceDraft = mustDraft && (wodTalk || foundExercises) && round === maxRounds - 2
     const toolChoice: ChatCompletionToolChoiceOption = forceDraft
-      ? { type: 'function', function: { name: 'propose_workout' } }
+      ? { type: 'function', function: { name: draftTool } }
       : 'auto'
 
     // Cast: `chat_template_kwargs` is not in the SDK's typed parameters

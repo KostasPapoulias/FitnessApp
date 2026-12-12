@@ -3,8 +3,8 @@ import { Prisma } from '@prisma/client'
 import prisma from '../lib/prisma'
 import { BENCHMARKS, benchmarkByKey, type Benchmark } from './wod-benchmarks'
 import {
-  checkScore, checkSpec, compareScores, FEEL_RPE, normalizeSpec, wodSetWrites,
-  type WodFeel, type WodFormat, type WodScore, type WodSpec,
+  checkScore, checkSpec, compareScores, FEEL_RPE, matchMovement, movementKey, normalizeSpec, scoreWords, wodSetWrites,
+  type WodFeel, type WodFormat, type WodMovement, type WodScore, type WodSpec,
 } from './wod.service'
 import { recomputeUserFatigue, rescoreSession } from './fatigue-recompute.service'
 
@@ -110,6 +110,67 @@ export const getLibrary = async (userId: string) => {
   }
 }
 
+/**
+ * Written movements → exercises: the coach's draft (and later the board
+ * photo) names movements the way a box writes them. Each is matched to an
+ * exercise the athlete can use (the catalogue or their own), by id when one
+ * is given and real, else by name (lib aliases first: "T2B", "air bike"…).
+ * No match: it stays a text line. Matched names take the exercise's name.
+ */
+export const resolveMovements = async (
+  userId: string,
+  movements: WodMovement[],
+): Promise<{ movements: WodMovement[]; unmatched: string[] }> => {
+  const rows = await prisma.exercise.findMany({
+    where: { OR: [{ createdByUserId: null }, { createdByUserId: userId }] },
+    select: { id: true, name: true, createdByUserId: true, cardioTracking: true, modality: { select: { name: true } } },
+  })
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  // Two names can share a key ("Clean & Jerk" / "Clean and Jerk"): the
+  // athlete's own wins, then the WOD version
+  const rank = (r: (typeof rows)[number]) => (r.createdByUserId ? 2 : r.modality.name === 'WOD' ? 1 : 0)
+  const byKey = new Map<string, (typeof rows)[number]>()
+  for (const r of rows) {
+    const key = movementKey(r.name)
+    const had = byKey.get(key)
+    if (!had || rank(r) > rank(had)) byKey.set(key, r)
+  }
+
+  const unmatched: string[] = []
+  const resolved = movements.map((m) => {
+    const hit = (m.exerciseId ? byId.get(m.exerciseId) : undefined) ?? matchMovement(m.name, byKey)
+    if (!hit) unmatched.push(m.name)
+    if (!hit) return { ...m, exerciseId: null }
+    // On a machine (rower, ski, bike) a bare number is calories: "12 Row" is 12 cal
+    const machineReps = hit.cardioTracking === 'machine' && m.reps && !m.calories && !m.distanceM
+    return {
+      ...m, exerciseId: hit.id, name: hit.name,
+      ...(machineReps ? { calories: m.reps, reps: null } : {}),
+    }
+  })
+  return { movements: resolved, unmatched }
+}
+
+/**
+ * A WOD as a validated spec, ready to show or save: names matched, the
+ * format's defaults filled, completeness checked (WodError if not).
+ */
+export const prepareWod = async (userId: string, raw: WodSpec) => {
+  const { movements, unmatched } = await resolveMovements(userId, raw.movements)
+  const spec = normalizeSpec({ ...raw, movements })
+  const problem = checkSpec(spec)
+  if (problem) throw new WodError(problem)
+  return { spec, unmatched }
+}
+
+/** A benchmark at the athlete's Rx, by key; null if there's no such benchmark */
+export const benchmarkFor = async (userId: string, key: string) => {
+  const b = benchmarkByKey(key)
+  if (!b) return null
+  const [ids, female] = await Promise.all([catalogueIdsByName(b.spec.movements.map((m) => m.name)), isFemale(userId)])
+  return { key: b.key, name: b.name, spec: benchmarkSpec(b, ids, female) }
+}
+
 /** Every movement's exercise must exist and be the catalogue's or the athlete's own */
 const checkExercises = async (userId: string, spec: WodSpec) => {
   const ids = [...new Set(spec.movements.map((m) => m.exerciseId).filter((x): x is string => !!x))]
@@ -167,6 +228,8 @@ export interface LogResultInput extends WodScore {
   feel?: WodFeel | null
   notes?: string | null
   save?: boolean
+  /** Where a WOD saved with this result came from */
+  source?: string
 }
 
 /**
@@ -203,7 +266,10 @@ export const logResult = async (userId: string, input: LogResultInput) => {
   const created = await prisma.$transaction(async (tx) => {
     if (!wodId && !benchmark && input.save) {
       const saved = await tx.wod.create({
-        data: { userId, name: input.name.trim(), format: spec.format, spec: spec as unknown as Prisma.InputJsonValue },
+        data: {
+          userId, name: input.name.trim(), format: spec.format, spec: spec as unknown as Prisma.InputJsonValue,
+          source: input.source ?? 'manual',
+        },
       })
       wodId = saved.id
     }
@@ -259,4 +325,41 @@ export const getResults = async (userId: string, by: { wodId?: string; benchmark
   })
   const results = rows.map(summarize)
   return { results, bestId: bestOf(results)?.id ?? null }
+}
+
+/**
+ * The athlete's WODs for the coach, compact: recent results, the best of
+ * each benchmark and saved WOD, and the saved names. Scores are in words.
+ */
+export const wodHistoryForCoach = async (userId: string, limit = 12) => {
+  const [rows, wods] = await Promise.all([
+    prisma.wodResult.findMany({ where: { userId }, select: RESULT_SELECT, orderBy: { session: { dateTime: 'desc' } } }),
+    prisma.wod.findMany({ where: { userId }, select: { id: true, name: true, format: true }, orderBy: { updatedAt: 'desc' } }),
+  ])
+  const results = rows.map(summarize)
+  const line = (r: WodResultSummary) => ({
+    date: r.dateTime.toISOString().slice(0, 10),
+    name: r.name,
+    format: r.format,
+    score: scoreWords(r.format, r),
+    rx: !r.scaled,
+    feel: r.feel,
+    minutes: r.durationSec ? Math.round(r.durationSec / 60) : null,
+  })
+  const bests = (group: (r: WodResultSummary) => string | null) => {
+    const by = new Map<string, WodResultSummary[]>()
+    for (const r of results) {
+      const key = group(r)
+      if (key) by.set(key, [...(by.get(key) ?? []), r])
+    }
+    return [...by.values()].map((done) => ({ ...line(bestOf(done)!), timesDone: done.length, label: 'best' }))
+  }
+  return {
+    totalResults: results.length,
+    recent: results.slice(0, limit).map(line),
+    benchmarkBests: bests((r) => r.benchmark),
+    savedWodBests: bests((r) => r.wodId),
+    savedWods: wods.map((w) => ({ name: w.name, format: w.format })),
+    benchmarksAvailable: BENCHMARKS.map((b) => b.key),
+  }
 }

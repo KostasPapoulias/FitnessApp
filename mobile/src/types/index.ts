@@ -259,7 +259,7 @@ export interface ScheduledWorkout {
 // An AI-drafted change awaiting the athlete's tap.
 export interface AiProposal {
   id: string
-  kind: 'create_template' | 'schedule_workout' | 'create_exercise'
+  kind: 'create_template' | 'schedule_workout' | 'create_exercise' | 'create_wod'
   /** pending (tappable), applied or expired. Absent on a freshly returned card (pending). */
   status?: 'pending' | 'applied' | 'expired'
   title: string
@@ -268,6 +268,16 @@ export interface AiProposal {
   reminderAt: string | null
   expiresAt: string
   messageId?: string | null
+  /** create_wod: the WOD itself, so the card can start, log or open it */
+  wod?: {
+    name: string
+    spec: import('../lib/wod').WodSpec
+    benchmark: string | null
+    /** The coach's line on stimulus, pacing, scaling */
+    notes: string | null
+    /** Set once saved to My WODs */
+    wodId: string | null
+  }
 }
 
 // Progress — mirrors backend progress.service.ts and workout-history.service.ts.

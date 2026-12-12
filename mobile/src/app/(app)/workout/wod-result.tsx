@@ -85,6 +85,7 @@ export default function WodResult() {
         feel,
         notes: notes.trim() || null,
         save: !draft.wodId && !draft.benchmark && keep,
+        source: draft.source,
       })
       // The work is in: fatigue changes; the library has a new result
       void useFatigueStore.getState().fetchFatigue()

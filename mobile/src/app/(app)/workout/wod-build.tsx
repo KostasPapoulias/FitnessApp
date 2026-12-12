@@ -41,7 +41,7 @@ export default function WodBuild() {
       const name = draft.name.trim() || specLine(spec, t)
       const saved = draft.wodId
         ? await wodService.update(draft.wodId, { name, spec })
-        : await wodService.save({ name, spec })
+        : await wodService.save({ name, spec, source: draft.source })
       store.open({ ...draft, name, wodId: saved.id })
       void store.loadLibrary()
     } catch (e) {

@@ -4,8 +4,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BENCHMARKS } from './wod-benchmarks'
 import {
-  checkScore, checkSpec, compareScores, normalizeSpec, plannedSeconds, roundReps, wodSetWrites, type WodSpec,
+  ALIAS_TARGETS, checkScore, checkSpec, compareScores, matchMovement, movementKey, normalizeSpec, plannedSeconds, roundReps,
+  scoreWords, wodSetWrites, type WodSpec,
 } from './wod.service'
+import { WOD_MOVEMENT_NAMES } from './ai-tools.service'
 
 const cindy: WodSpec = normalizeSpec({
   format: 'amrap', capSec: 1200,
@@ -16,11 +18,36 @@ const cindy: WodSpec = normalizeSpec({
   ],
 })
 
+// Read from the file: prisma/ is outside the tests' rootDir. An exercise entry
+// starts its line with name + modality (lift metadata has a name too, without one)
+const CATALOGUE = new Set(
+  [...readFileSync(join(__dirname, '../../prisma/exercise-catalogue.ts'), 'utf8').matchAll(/^\s*name: '([^']+)', modality:/gm)].map((m) => m[1]),
+)
+
+test('every alias and every name the coach is told to use is a catalogue exercise', () => {
+  for (const name of [...ALIAS_TARGETS, ...WOD_MOVEMENT_NAMES]) assert.ok(CATALOGUE.has(name), `"${name}" is not in the catalogue`)
+})
+
+test('movement names match the way boxes write them', () => {
+  const byKey = new Map([...CATALOGUE].map((n) => [movementKey(n), n]))
+  const cases: [string, string | null][] = [
+    ['Pull-ups', 'Pull-Up'], ['pull up', 'Pull-Up'], ['T2B', 'Toes-to-Bar'], ['c2b', 'Chest-to-Bar Pull-Up'],
+    ['Air Bike', 'Assault Bike'], ['Echo bike', 'Assault Bike'], ['row', 'Rowing'], ['Wall balls', 'Wall Ball'],
+    ['DUs', 'Double Under'], ['thrusters', 'Barbell Thruster'], ['HSPU', 'Handstand Push-Up'], ['Burpees', 'Burpee'],
+    ['OHS', 'Barbell Overhead Squat'], ['squats', 'Air Squat'], ['Sandbag carry', null],
+  ]
+  for (const [written, expected] of cases) assert.equal(matchMovement(written, byKey), expected, written)
+})
+
+test('scores in words, for the coach', () => {
+  assert.equal(scoreWords('fortime', { finished: true, timeSec: 245 }), '4:05')
+  assert.equal(scoreWords('fortime', { finished: false, rounds: 2, reps: 5 }), 'capped at 2 rounds + 5 reps')
+  assert.equal(scoreWords('amrap', { rounds: 17, reps: 2 }), '17 rounds + 2 reps')
+  assert.equal(scoreWords('emom', { rounds: 10 }), '10 intervals')
+})
+
 test('every benchmark movement is a catalogue exercise', () => {
-  // Read from the file: prisma/ is outside the tests' rootDir. An exercise entry
-  // starts its line with name + modality (lift metadata has a name too, without one)
-  const file = readFileSync(join(__dirname, '../../prisma/exercise-catalogue.ts'), 'utf8')
-  const names = new Set([...file.matchAll(/^\s*name: '([^']+)', modality:/gm)].map((m) => m[1]))
+  const names = CATALOGUE
   assert.ok(names.size > 250, 'catalogue names not found')
   for (const b of BENCHMARKS) {
     for (const m of b.spec.movements) assert.ok(names.has(m.name), `${b.name}: "${m.name}" is not in the catalogue`)

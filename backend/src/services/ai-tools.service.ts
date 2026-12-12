@@ -9,6 +9,10 @@ import {
 } from './custom-exercise.service'
 import { getInsights, getOverview, getWeightliftingSummary, loggableLifts } from './weightlifting-records.service'
 import { readableMaxes } from './ai-focus.service'
+import { WodError, benchmarkFor, prepareWod, saveWod, wodHistoryForCoach } from './wod-records.service'
+import { WOD_FORMATS, type WodSpec } from './wod.service'
+import { BENCHMARKS } from './wod-benchmarks'
+import { wodSpecSchema } from '../schemas/wod.schema'
 import { focusOf } from '../lib/trainingFocus'
 
 /**
@@ -40,9 +44,10 @@ const READ_TOOLS = [
   'list_templates',
   'list_scheduled',
   'get_weightlifting',
+  'get_wod_history',
 ] as const
 
-const WRITE_TOOLS = ['propose_workout', 'propose_schedule', 'propose_exercise'] as const
+const WRITE_TOOLS = ['propose_workout', 'propose_schedule', 'propose_exercise', 'propose_wod'] as const
 
 export const isWriteTool = (name: string): boolean =>
   (WRITE_TOOLS as readonly string[]).includes(name)
@@ -64,6 +69,17 @@ const setSchema = {
     rounds: { type: 'number', description: 'Target rounds, for a WOD.' },
   },
 } as const
+
+/** The names the coach should write WOD movements with (each one is matched, see wod.service ALIASES) */
+export const WOD_MOVEMENT_NAMES = [
+  'Pull-Up', 'Chest-to-Bar Pull-Up', 'Push-Up', 'Air Squat', 'Burpee', 'Box Jump', 'Wall Ball', 'Double Under',
+  'Kettlebell Swing', 'Toes-to-Bar', 'Sit-Up', 'Handstand Push-Up', 'Muscle Up', 'Bar Muscle-Up', 'Ring Dips',
+  'Walking Lunge', 'Barbell Thruster', 'Dumbbell Thruster', 'Barbell Deadlift', 'Power Clean', 'Hang Power Clean',
+  'Clean and Jerk', 'Snatch', 'Power Snatch', 'Barbell Overhead Squat', 'Barbell Front Squat', 'Push Jerk',
+  'Barbell Push Press', 'Dumbbell One Arm Snatch', 'Devil Press', 'Rope Climb', 'Burpee Box Jump Over',
+  'Run', 'Rowing', 'Ski Erg', 'Assault Bike', 'Jump Rope',
+]
+const WOD_NAME_HINT = WOD_MOVEMENT_NAMES.join(', ')
 
 /** A tool declaration in plain JSON Schema, provider-neutral. */
 export interface ToolDeclaration {
@@ -115,6 +131,17 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
       properties: {
         days: { type: 'integer', description: 'Days of sessions to include, default 28, max 180 (at most 12 sessions).' },
         lift: { type: 'string', description: 'Only sessions with this lift, e.g. "snatch" or "power clean".' },
+      },
+    },
+  },
+  {
+    name: 'get_wod_history',
+    description:
+      'The athlete\'s WODs (metcons): recent results with score, Rx or scaled, feel and length; their best at each benchmark (Fran, Cindy…) and each saved WOD; their saved WOD names. Use before writing a WOD, to pitch it right, and for "what was my Fran time" questions.',
+    parameters: {
+      type: 'object',
+      properties: {
+        limit: { type: 'integer', description: 'Recent results to include, default 12, max 40.' },
       },
     },
   },
@@ -193,6 +220,46 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
         reminderAt: { type: 'string', description: 'ISO 8601 datetime for a reminder. Requires scheduledFor.' },
       },
       required: ['name', 'exercises'],
+    },
+  },
+  {
+    name: 'propose_wod',
+    description:
+      'Draft a WOD (metcon: AMRAP, for time, EMOM, intervals/Tabata, Death By) for the athlete. Does NOT save anything: it shows a card from which they start it live with the app\'s timer, log a result after doing it, or save it. Use this, never propose_workout, for any WOD or metcon. For a named benchmark pass only `benchmark` (the app fills the standard workout at their Rx loads). Write movements by their usual names; the app matches them to its catalogue ('
+      + WOD_NAME_HINT + '); search_exercises is only needed for something unusual. A movement it cannot match is kept as text.',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Short name, e.g. "Engine builder" or the benchmark name.' },
+        notes: { type: 'string', description: 'One line: the intended stimulus and how to pace or scale it.' },
+        benchmark: { type: 'string', description: 'A benchmark key instead of writing it out: ' + BENCHMARKS.map(b => b.key).join(', ') + '.' },
+        format: { type: 'string', enum: [...WOD_FORMATS], description: 'amrap | fortime | emom | intervals | deathby.' },
+        timeCapMinutes: { type: 'number', description: 'AMRAP: its length (required). For time / Death By: an optional cap.' },
+        rounds: { type: 'integer', description: 'For time: rounds of the movement list. EMOM / intervals: how many intervals (required for EMOM).' },
+        repScheme: { type: 'array', items: { type: 'integer' }, description: 'For time with a descending ladder, e.g. [21, 15, 9]: reps of EVERY movement in each round; leave the movements\' reps out.' },
+        intervalSeconds: { type: 'integer', description: 'EMOM / Death By: interval length, default 60.' },
+        workSeconds: { type: 'integer', description: 'Intervals: work time, e.g. 20 for Tabata.' },
+        restSeconds: { type: 'integer', description: 'Intervals: rest time, e.g. 10 for Tabata.' },
+        alternate: { type: 'boolean', description: 'EMOM: one movement per interval, in turn, instead of all of them every interval.' },
+        movements: {
+          type: 'array',
+          description: 'In order. Per round for AMRAP / for time; per interval for EMOM.',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', description: 'e.g. "Pull-Up", "Wall Ball", "Rowing", "Barbell Thruster".' },
+              exerciseId: { type: 'string', description: 'Optional: an id from search_exercises.' },
+              reps: { type: 'integer', description: 'Reps. Not for runs or machines: use distanceM or calories there.' },
+              weightKg: { type: 'number', description: 'Load in kg (the Rx for their gender); omit for bodyweight.' },
+              distanceM: { type: 'number', description: 'Metres, for runs and rows.' },
+              calories: { type: 'integer', description: 'Calories, for the rower, ski or bike.' },
+              note: { type: 'string', description: 'Short: box height, scaling, standard.' },
+            },
+            required: ['name'],
+          },
+        },
+      },
+      required: ['name'],
     },
   },
   {
@@ -596,6 +663,9 @@ export const executeReadTool = async (
       }
     }
 
+    case 'get_wod_history':
+      return wodHistoryForCoach(userId, intArg(args.limit, 12, 40))
+
     case 'get_weightlifting': {
       const days = intArg(args.days, 28, 180)
       const lift = typeof args.lift === 'string' ? args.lift.trim().toLowerCase() : ''
@@ -818,6 +888,52 @@ export interface ProposalSummary {
   scheduledFor: string | null
   reminderAt: string | null
   expiresAt: string
+  /** A drafted WOD: what the app needs to start, log or open it */
+  wod?: WodCard
+}
+
+export interface WodCard {
+  name: string
+  spec: WodSpec
+  benchmark: string | null
+  notes: string | null
+  /** Set once saved to My WODs, so results link to it */
+  wodId: string | null
+}
+
+/** A drafted WOD's card lines (English, like the other cards; the app draws its own) */
+const wodCardLines = (card: WodCard): string[] => [
+  ...(card.notes ? [card.notes] : []),
+  ...card.spec.movements.map(m =>
+    [m.distanceM ? `${m.distanceM} m` : m.calories ? `${m.calories} cal` : m.reps ? String(m.reps) : '', m.name, m.weightKg ? `@ ${m.weightKg} kg` : '']
+      .filter(Boolean).join(' ')),
+]
+
+/** The tool's flat arguments → a WodSpec (validated by the shared schema) */
+const wodSpecFromArgs = (args: Record<string, any>): WodSpec => {
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+  const raw = {
+    format: args.format,
+    capSec: num(args.timeCapMinutes) != null ? Math.round(num(args.timeCapMinutes)! * 60) : undefined,
+    rounds: num(args.rounds),
+    scheme: Array.isArray(args.repScheme) && args.repScheme.length ? args.repScheme : undefined,
+    intervalSec: num(args.intervalSeconds),
+    workSec: num(args.workSeconds),
+    restSec: num(args.restSeconds),
+    alternate: typeof args.alternate === 'boolean' ? args.alternate : undefined,
+    movements: Array.isArray(args.movements) ? args.movements.map((m: any) => ({
+      exerciseId: typeof m?.exerciseId === 'string' ? m.exerciseId : null,
+      name: String(m?.name ?? '').trim(),
+      reps: num(m?.reps), weightKg: num(m?.weightKg), distanceM: num(m?.distanceM),
+      calories: num(m?.calories), note: typeof m?.note === 'string' ? m.note : undefined,
+    })) : [],
+  }
+  const parsed = wodSpecSchema.safeParse(raw)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    throw new WodError(`${issue.path.join('.') || 'WOD'}: ${issue.message}`)
+  }
+  return parsed.data as WodSpec
 }
 
 /** A drafted workout's card: one line per movement, summarised by its first set. */
@@ -902,6 +1018,47 @@ export const createProposal = async (
           scheduledFor: payload.scheduledFor,
           reminderAt: payload.reminderAt,
           expiresAt: expiresAt.toISOString(),
+        },
+      }
+    }
+
+    if (name === 'propose_wod') {
+      const benchmark = typeof args.benchmark === 'string' ? await benchmarkFor(userId, args.benchmark.trim().toLowerCase()) : null
+      if (args.benchmark && !benchmark) {
+        return { toModel: { error: `No benchmark "${args.benchmark}". Use one of: ${BENCHMARKS.map(b => b.key).join(', ')}, or write the WOD out.` }, proposal: null }
+      }
+      const { spec, unmatched } = benchmark
+        ? { spec: benchmark.spec, unmatched: [] as string[] }
+        : await prepareWod(userId, wodSpecFromArgs(args))
+
+      const card: WodCard = {
+        name: String(args.name ?? '').trim().slice(0, 120) || benchmark?.name || 'WOD',
+        spec,
+        benchmark: benchmark?.key ?? null,
+        notes: typeof args.notes === 'string' && args.notes.trim() ? args.notes.trim().slice(0, 300) : null,
+        wodId: null,
+      }
+      const row = await prisma.aiProposal.create({
+        data: { userId, threadId, kind: 'create_wod', payload: card as unknown as Prisma.InputJsonObject, expiresAt },
+      })
+
+      return {
+        toModel: {
+          status: 'drafted_not_saved',
+          message:
+            'A WOD card has been shown to the athlete: from it they can start it live, log a result after doing it, or save it. Nothing is saved yet. Describe the WOD briefly (stimulus, pacing, scaling) — do NOT say it has been saved or added.',
+          movements: spec.movements.map(m => m.name),
+          ...(unmatched.length ? { keptAsText: unmatched, hint: 'These are on the card as text: they count in the WOD but not in muscle fatigue. Mention it only if it matters.' } : {}),
+        },
+        proposal: {
+          id: row.id,
+          kind: 'create_wod',
+          title: card.name,
+          lines: wodCardLines(card),
+          scheduledFor: null,
+          reminderAt: null,
+          expiresAt: expiresAt.toISOString(),
+          wod: card,
         },
       }
     }
@@ -1012,6 +1169,8 @@ export const createProposal = async (
       error instanceof TemplateValidationError ? error.message :
       // Includes the valid vocabulary, so the retry can succeed
       error instanceof CustomExerciseError ? error.message :
+      // An incomplete WOD ("An AMRAP needs a time cap.")
+      error instanceof WodError ? error.message :
       'That draft could not be prepared.'
     return { toModel: { error: message }, proposal: null }
   }
@@ -1107,6 +1266,24 @@ export const applyProposal = async (userId: string, proposalId: string) => {
     return { kind: row.kind, exercise }
   }
 
+  if (row.kind === 'create_wod') {
+    // Saved to My WODs (the card can also start or log it without saving: that needs no server step)
+    const card = payload as WodCard
+    let wod
+    try {
+      wod = await saveWod(userId, { name: card.name, spec: card.spec, source: 'coach' })
+    } catch (error) {
+      if (error instanceof WodError) throw new ProposalError(error.message, 'invalid')
+      throw error
+    }
+    await prisma.aiProposal.update({
+      where: { id: row.id },
+      // Kept on the card, so a reopened chat's card links its results to the saved WOD
+      data: { status: 'applied', appliedAt: new Date(), payload: { ...card, wodId: wod.id } as unknown as Prisma.InputJsonObject },
+    })
+    return { kind: row.kind, wod }
+  }
+
   throw new ProposalError('That suggestion is of an unknown kind.', 'invalid')
 }
 
@@ -1135,6 +1312,10 @@ const storedCard = (
       sets: Array.isArray(e.sets) ? e.sets : [],
     }))
     return { title: payload.template.name, lines: workoutCardLines(exercises, exerciseNames) }
+  }
+
+  if (kind === 'create_wod' && payload?.spec) {
+    return { title: payload.name, lines: wodCardLines(payload as WodCard) }
   }
 
   if (kind === 'create_exercise' && payload?.name) {
@@ -1198,6 +1379,7 @@ export const listThreadProposals = async (userId: string, threadId: string) => {
       status,
       messageId: row.messageId,
       ...storedCard(row.kind, payload, exerciseNames, templateNames),
+      ...(row.kind === 'create_wod' ? { wod: payload as WodCard } : {}),
       scheduledFor: payload?.scheduledFor ?? null,
       reminderAt: payload?.reminderAt ?? null,
       expiresAt: row.expiresAt.toISOString(),
