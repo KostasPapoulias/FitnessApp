@@ -44,12 +44,12 @@ export const EL_MESSAGES: Record<string, string> = {
   'Current password is incorrect.': 'Ο τρέχων κωδικός είναι λάθος.',
 
   // Password reset
-  'If that address has an account, a reset link is on its way.':
-    'Αν υπάρχει λογαριασμός με αυτό το email, ο σύνδεσμος επαναφοράς είναι καθ’ οδόν.',
+  'If that address has an account, a code is on its way.':
+    'Αν υπάρχει λογαριασμός με αυτό το email, ο κωδικός επαναφοράς είναι καθ’ οδόν.',
   'Password reset is unavailable right now. Contact support.':
     'Η επαναφορά κωδικού δεν είναι διαθέσιμη αυτή τη στιγμή. Επικοινώνησε με την υποστήριξη.',
-  'That reset link is invalid or has expired. Request a new one.':
-    'Ο σύνδεσμος επαναφοράς δεν ισχύει ή έχει λήξει. Ζήτησε καινούριο.',
+  'That code is wrong or has expired. Request a new one.':
+    'Ο κωδικός είναι λάθος ή έχει λήξει. Ζήτησε καινούριο.',
   'Password updated. Sign in with your new password.':
     'Ο κωδικός άλλαξε. Συνδέσου με τον καινούριο.',
   'Could not reset the password.': 'Δεν έγινε επαναφορά του κωδικού.',

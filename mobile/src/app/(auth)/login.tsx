@@ -1,4 +1,4 @@
-import { Link } from "expo-router";
+import { Link, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { Text, TextInputInstance } from "react-native";
 import { AuthForm } from "../../components/AuthForm";
@@ -13,7 +13,9 @@ export default function Login() {
   const { t } = useT();
   const login = useAuthStore((s) => s.login);
   const isLoading = useAuthStore((s) => s.isLoading);
-  const [email, setEmail] = useState("");
+  // After a password reset, the email arrives filled in (?email=)
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(params.email ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const passwordRef = useRef<TextInputInstance>(null);
@@ -74,7 +76,9 @@ export default function Login() {
         onSubmitEditing={handleSubmit}
       />
 
-      {/* Forgot password is not ported yet */}
+      <Link href="/forgot-password" className="self-end text-sm font-semibold text-brand-teal">
+        {t("login.forgot")}
+      </Link>
 
       {error ? <Text className="text-sm text-brand-red">{error}</Text> : null}
 

@@ -1,9 +1,9 @@
 import { Response } from 'express';
 import bcrypt from 'bcrypt';
-import { JWT_SECRET, JWT_EXPIRES_IN, APP_BASE_URL } from '../lib/env';
+import { JWT_SECRET, JWT_EXPIRES_IN } from '../lib/env';
 import { normalizeEmail, validatePassword } from '../services/credentials.service';
 import {
-  ResetError, completePasswordReset, isMailConfigured, requestPasswordReset,
+  RESET_REJECTION, ResetError, completePasswordReset, isMailConfigured, normalizeCode, requestPasswordReset,
 } from '../services/password-reset.service';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../server';
@@ -232,7 +232,7 @@ export const forgotPassword = async (req: AuthRequest, res: Response): Promise<v
   const accepted = {
     success: true,
     data: {
-      message: 'If that address has an account, a reset link is on its way.',
+      message: 'If that address has an account, a code is on its way.',
     },
   };
 
@@ -254,7 +254,6 @@ export const forgotPassword = async (req: AuthRequest, res: Response): Promise<v
     }
 
     await requestPasswordReset(email, {
-      baseUrl: APP_BASE_URL,
       requestIp: req.ip,
       // Email in the language of the screen they asked from
       locale: localeOf(res),
@@ -269,15 +268,18 @@ export const forgotPassword = async (req: AuthRequest, res: Response): Promise<v
 };
 
 /**
- * POST /api/auth/reset-password
- * Sets a new password from an emailed token; revokes all sessions and other links.
+ * POST /api/auth/reset-password  { email, code, password }
+ * Sets a new password from the emailed 6-digit code; revokes all sessions and other codes.
  */
 export const resetPassword = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { token, password } = req.body as { token?: string; password?: string };
+    const { password } = req.body as { password?: string };
+    const email = normalizeEmail(req.body?.email);
+    const code = normalizeCode(req.body?.code);
 
-    if (typeof token !== 'string' || !token.trim()) {
-      res.status(400).json({ success: false, error: 'That reset link is invalid or has expired. Request a new one.' });
+    // A malformed email or code gets the same answer as a wrong one
+    if (!email || !code) {
+      res.status(400).json({ success: false, error: RESET_REJECTION });
       return;
     }
 
@@ -288,7 +290,7 @@ export const resetPassword = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    await completePasswordReset(token.trim(), password as string);
+    await completePasswordReset(email, code, password as string);
 
     // No token returned: the user signs in with the new password
     res.json({

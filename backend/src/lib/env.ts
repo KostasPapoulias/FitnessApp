@@ -28,13 +28,3 @@ export const JWT_SECRET = requireEnv('JWT_SECRET', 32)
 /** How long an issued token stays valid. */
 export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d'
 
-/**
- * Base URL for links sent by email. Taken from config, never from the Host
- * header, to prevent host-header injection in reset links.
- */
-export const APP_BASE_URL = (
-  process.env.APP_BASE_URL ||
-  (process.env.NODE_ENV === 'production'
-    ? 'https://somatrack.netlify.app'
-    : 'http://localhost:5173')
-).replace(/\/+$/, '')

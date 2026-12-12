@@ -65,80 +65,44 @@ export const sendMail = async (mail: Mail): Promise<void> => {
 }
 
 /**
- * The password reset email. Plain and short, with the link shown as text so
- * the destination is visible before clicking.
+ * The password reset email: a 6-digit code to type into the app. Plain and
+ * short; the code is large and spaced so it reads at a glance, and it sits on
+ * its own line in the text version so mail apps can offer to copy it.
  */
 export const passwordResetMail = (
-  to: string, link: string, ttlMinutes: number, locale: Locale = 'en'
-): Mail => locale === 'el' ? passwordResetMailEl(to, link, ttlMinutes) : ({
-  to,
-  subject: 'Reset your SomaTrack password',
-  text: [
-    'Someone asked to reset the password for your SomaTrack account.',
-    '',
-    `Open this link to choose a new one (it expires in ${ttlMinutes} minutes):`,
-    link,
-    '',
-    'If this was not you, ignore this email — your password has not changed.',
-  ].join('\n'),
-  html: `
-    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  to: string, code: string, ttlMinutes: number, locale: Locale = 'en'
+): Mail => {
+  const c = locale === 'el' ? RESET_COPY.el : RESET_COPY.en
+  return {
+    to,
+    subject: c.subject,
+    text: [c.intro, '', c.codeLine(ttlMinutes), '', code, '', c.ignore].join('\n'),
+    html: `
+    <div${locale === 'el' ? ' lang="el"' : ''} style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
                 max-width:480px;margin:0 auto;padding:24px;color:#111">
-      <h1 style="font-size:20px;margin:0 0 16px">Reset your password</h1>
-      <p style="font-size:14px;line-height:1.6;margin:0 0 20px">
-        Someone asked to reset the password for your SomaTrack account.
-        This link expires in ${ttlMinutes} minutes and can be used once.
-      </p>
-      <p style="margin:0 0 20px">
-        <a href="${link}"
-           style="display:inline-block;background:#00D4AA;color:#000;font-weight:700;
-                  text-decoration:none;padding:12px 20px;border-radius:12px;font-size:14px">
-          Choose a new password
-        </a>
-      </p>
-      <p style="font-size:12px;line-height:1.6;color:#555;margin:0 0 20px;word-break:break-all">
-        Or paste this into your browser:<br>${link}
-      </p>
-      <p style="font-size:12px;line-height:1.6;color:#555;margin:0">
-        If this was not you, ignore this email — your password has not changed.
-      </p>
+      <h1 style="font-size:20px;margin:0 0 16px">${c.heading}</h1>
+      <p style="font-size:14px;line-height:1.6;margin:0 0 20px">${c.intro} ${c.codeLine(ttlMinutes)}</p>
+      <p style="margin:0 0 20px;font-size:32px;font-weight:700;letter-spacing:8px;
+                font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${code}</p>
+      <p style="font-size:12px;line-height:1.6;color:#555;margin:0">${c.ignore}</p>
     </div>
   `.trim(),
-})
+  }
+}
 
-/** The same email in Greek. */
-const passwordResetMailEl = (to: string, link: string, ttlMinutes: number): Mail => ({
-  to,
-  subject: 'Επαναφορά κωδικού SomaTrack',
-  text: [
-    'Κάποιος ζήτησε επαναφορά του κωδικού για τον λογαριασμό σου στο SomaTrack.',
-    '',
-    `Άνοιξε αυτόν τον σύνδεσμο για να διαλέξεις καινούριο (λήγει σε ${ttlMinutes} λεπτά):`,
-    link,
-    '',
-    'Αν δεν ήσουν εσύ, αγνόησε αυτό το email — ο κωδικός σου δεν έχει αλλάξει.',
-  ].join('\n'),
-  html: `
-    <div lang="el" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
-                max-width:480px;margin:0 auto;padding:24px;color:#111">
-      <h1 style="font-size:20px;margin:0 0 16px">Επαναφορά κωδικού</h1>
-      <p style="font-size:14px;line-height:1.6;margin:0 0 20px">
-        Κάποιος ζήτησε επαναφορά του κωδικού για τον λογαριασμό σου στο SomaTrack.
-        Ο σύνδεσμος λήγει σε ${ttlMinutes} λεπτά και χρησιμοποιείται μία φορά.
-      </p>
-      <p style="margin:0 0 20px">
-        <a href="${link}"
-           style="display:inline-block;background:#00D4AA;color:#000;font-weight:700;
-                  text-decoration:none;padding:12px 20px;border-radius:12px;font-size:14px">
-          Διάλεξε καινούριο κωδικό
-        </a>
-      </p>
-      <p style="font-size:12px;line-height:1.6;color:#555;margin:0 0 20px;word-break:break-all">
-        Ή επικόλλησε αυτό στον browser σου:<br>${link}
-      </p>
-      <p style="font-size:12px;line-height:1.6;color:#555;margin:0">
-        Αν δεν ήσουν εσύ, αγνόησε αυτό το email — ο κωδικός σου δεν έχει αλλάξει.
-      </p>
-    </div>
-  `.trim(),
-})
+const RESET_COPY = {
+  en: {
+    subject: 'Your SomaTrack reset code',
+    heading: 'Reset your password',
+    intro: 'Someone asked to reset the password for your SomaTrack account.',
+    codeLine: (ttl: number) => `Enter this code in the app with your new password. It expires in ${ttl} minutes and works once.`,
+    ignore: 'If this was not you, ignore this email — your password has not changed.',
+  },
+  el: {
+    subject: 'Ο κωδικός επαναφοράς σου για το SomaTrack',
+    heading: 'Επαναφορά κωδικού',
+    intro: 'Κάποιος ζήτησε επαναφορά του κωδικού για τον λογαριασμό σου στο SomaTrack.',
+    codeLine: (ttl: number) => `Γράψε αυτόν τον κωδικό στην εφαρμογή μαζί με τον νέο σου κωδικό πρόσβασης. Λήγει σε ${ttl} λεπτά και ισχύει μία φορά.`,
+    ignore: 'Αν δεν ήσουν εσύ, αγνόησε αυτό το email — ο κωδικός σου δεν έχει αλλάξει.',
+  },
+}

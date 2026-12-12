@@ -56,11 +56,17 @@ model PasswordResetToken {
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   /**
-   * SHA-256 of the emailed token.
+   * HMAC of the emailed 6-digit code, keyed by the server secret and salted
+   * with this row's id (so equal codes never collide, and a leaked table
+   * can't be brute-forced offline).
    */
   tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
+  /**
+   * Wrong codes entered while this one was live; it stops working at the cap.
+   */
+  attempts  Int       @default(0)
   createdAt DateTime  @default(now())
   /**
    * Requesting IP.
