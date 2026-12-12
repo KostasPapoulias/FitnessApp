@@ -3,15 +3,20 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { TrophyIcon } from '../../../components/icons'
+import { Barbell } from '../../../components/lifting/Barbell'
+import { BarOptions, LoadBarSheet } from '../../../components/lifting/LoadBarSheet'
+import { isFemale } from '../../../components/muscle/MuscleMap'
 import { StepButton } from '../../../components/workout/Stepper'
 import { useNow } from '../../../hooks/useNow'
 import { useT } from '../../../i18n'
 import {
   Attempt, clockSeconds, meetAttempts, meetResult, minimumWeight, plannedThird, recordResult, Result,
 } from '../../../lib/meet'
+import { Loadout, platesFor } from '../../../lib/plates'
 import { hapticCountdownTick, hapticRestComplete } from '../../../lib/restAlert'
 import { fmtTime } from '../../../lib/workout'
 import { workoutService } from '../../../services/workout.service'
+import { useAuthStore } from '../../../store/useAuthStore'
 import { useFatigueStore } from '../../../store/useFatigueStore'
 import { maxForBase, useWeightliftingStore } from '../../../store/useWeightliftingStore'
 
@@ -23,6 +28,9 @@ const BREAK_SECONDS = 10 * 60
  * with the competition rules. Lifting under the clock and the declared
  * weights is the point: it's how meet nerves get familiar. Every attempt is
  * logged as a single, so PRs and history count it.
+ *
+ * A weight can also be set by loading the bar plate by plate (LoadBarSheet),
+ * and the attempt and break screens draw the bar as it should be loaded.
  */
 export default function MockMeet() {
   const { t } = useT()
@@ -39,6 +47,18 @@ export default function MockMeet() {
   const [session, setSession] = useState<{ id: string; startedAt: number; we: Record<'snatch' | 'cj', string> } | null>(null)
   const [busy, setBusy] = useState(false)
   const [prs, setPrs] = useState<string[]>([])
+  // The bar for the whole meet: women's 15 kg or men's 20 kg (from the profile), collars on
+  const [loadout, setLoadout] = useState<Loadout>(() => ({
+    bar: isFemale(useAuthStore.getState().user?.profile?.gender) ? 15 : 20,
+    collars: true,
+  }))
+  // The load-bar sheet. The index is kept after closing, so the sheet keeps its content while it slides away
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [sheetIndex, setSheetIndex] = useState(0)
+  const openSheet = (i: number) => {
+    setSheetIndex(i)
+    setSheetOpen(true)
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -71,6 +91,9 @@ export default function MockMeet() {
     warned.current = null
     setClockEnd(Date.now() + seconds * 1000)
   }
+
+  // The attempts on screen: the plan before the meet starts, the real ones after
+  const list = phase === 'setup' ? setupAttempts : attempts
 
   const setWeight = (i: number, weight: number) => {
     const apply = (a: Attempt[]) => a.map((x, j) => (j === i ? { ...x, weight: Math.max(minimumWeight(a, i), weight) } : x))
@@ -158,6 +181,24 @@ export default function MockMeet() {
     }
   }
 
+  const sheetLift = list[sheetIndex]?.lift ?? 'snatch'
+  const sheet = (
+    <LoadBarSheet
+      visible={sheetOpen}
+      weight={list[sheetIndex]?.weight ?? 0}
+      minimum={minimumWeight(list, sheetIndex)}
+      max={sheetLift === 'snatch' ? snatchMax : cjMax}
+      liftLabel={t(sheetLift === 'snatch' ? 'meet.snatch' : 'meet.cj')}
+      loadout={loadout}
+      onLoadout={setLoadout}
+      onUse={(kg) => {
+        setWeight(sheetIndex, kg)
+        setSheetOpen(false)
+      }}
+      onClose={() => setSheetOpen(false)}
+    />
+  )
+
   // ── setup ──
   if (phase === 'setup') {
     return (
@@ -184,6 +225,11 @@ export default function MockMeet() {
                 </Pressable>
               ))}
             </View>
+            <View className="mb-4 rounded-card border border-dark-600 bg-dark-800 px-4 py-3">
+              <Text className="mb-2 text-[11px] font-bold tracking-[1.4px] text-dark-300">{t('meet.barTitle')}</Text>
+              <BarOptions loadout={loadout} onChange={setLoadout} />
+              <Text className="mt-2 text-[11px] leading-relaxed text-dark-400">{t('meet.tapToLoad')}</Text>
+            </View>
             {(['snatch', 'cj'] as const).map((lift) => (
               <View key={lift} className="mb-4 rounded-card border border-dark-600 bg-dark-800 px-4 py-3">
                 <Text className="mb-2 text-[11px] font-bold tracking-[1.4px] text-dark-300">
@@ -195,7 +241,14 @@ export default function MockMeet() {
                       <Text className="text-sm text-dark-200">{t('meet.attemptN', { n: a.n })}</Text>
                       <View className="flex-row items-center gap-2">
                         <StepButton label="−" onPress={() => setWeight(i, a.weight - 1)} />
-                        <Text className="w-16 text-center text-base font-extrabold text-dark-100">{a.weight} kg</Text>
+                        <Pressable
+                          onPress={() => openSheet(i)}
+                          accessibilityRole="button"
+                          accessibilityHint={t('meet.loadHint')}
+                          className="w-[76px] items-center rounded-lg border border-dark-500 py-1 active:opacity-60"
+                        >
+                          <Text className="text-base font-extrabold text-dark-100">{a.weight} kg</Text>
+                        </Pressable>
                         <StepButton label="+" onPress={() => setWeight(i, a.weight + 1)} />
                       </View>
                     </View>
@@ -209,6 +262,7 @@ export default function MockMeet() {
             </Pressable>
           </>
         )}
+        {sheet}
       </ScrollView>
     )
   }
@@ -263,6 +317,9 @@ export default function MockMeet() {
         <Text className="text-[11px] font-bold tracking-[1.4px] text-dark-300">{t('meet.break')}</Text>
         <Text className="mt-2 text-[56px] font-extrabold text-dark-100" style={{ fontVariant: ['tabular-nums'] }}>{fmtTime(Math.max(0, left))}</Text>
         <Text className="mt-2 text-center text-sm text-dark-300">{t('meet.breakHint', { kg: attempts[3].weight })}</Text>
+        <View className="mt-6 w-full">
+          <Barbell side={platesFor(attempts[3].weight, loadout)} collars={loadout.collars} height={110} />
+        </View>
         <Pressable onPress={endBreak} className="mt-8 w-full items-center rounded-btn bg-brand-teal py-4 active:opacity-80">
           <Text className="text-[16px] font-extrabold text-black">{t('meet.toCj')}</Text>
         </Pressable>
@@ -285,7 +342,18 @@ export default function MockMeet() {
         <StepButton label="+" onPress={() => setWeight(index, a.weight + 1)} />
       </View>
 
-      <View className="mt-8 items-center">
+      {/* What the loaders put on; tap it to set the weight plate by plate */}
+      <Pressable
+        onPress={() => openSheet(index)}
+        accessibilityRole="button"
+        accessibilityLabel={t('meet.loadHint')}
+        className="mt-4 rounded-card bg-dark-800 pb-2 pt-1 active:opacity-80"
+      >
+        <Barbell side={platesFor(a.weight, loadout)} collars={loadout.collars} height={112} />
+        <Text className="text-center text-[11px] text-dark-400">{t('meet.loadHint')}</Text>
+      </Pressable>
+
+      <View className="mt-5 items-center">
         <Text className="text-[11px] font-bold tracking-[1.4px] text-dark-300">{t('meet.clock')}</Text>
         <Text
           className={`text-[72px] font-extrabold ${left <= 0 ? 'text-brand-red' : left <= 30 ? 'text-brand-orange' : 'text-dark-100'}`}
@@ -306,6 +374,7 @@ export default function MockMeet() {
           <Text className="text-[16px] font-extrabold text-black">{t('meet.goodLift')}</Text>
         </Pressable>
       </View>
+      {sheet}
     </View>
   )
 }
