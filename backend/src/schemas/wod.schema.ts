@@ -6,7 +6,7 @@
  */
 
 import { z, id, kg, reps, count, seconds, notes, shortText } from '../lib/validate'
-import { WOD_FEELS, WOD_FORMATS, WOD_MODES, WOD_SOURCES } from '../services/wod.service'
+import { BOARD_MIME, WOD_FEELS, WOD_FORMATS, WOD_MODES, WOD_SOURCES } from '../services/wod.service'
 
 const movement = z.object({
   exerciseId: id.nullish(),
@@ -63,6 +63,15 @@ export const logResultSchema = z.object({
   save: z.boolean().optional(),
   /** Where that saved WOD came from */
   source: z.enum(WOD_SOURCES).optional(),
+})
+
+/**
+ * A board photo: base64 JPEG/PNG. The app sends it resized to ~1600 px
+ * (~300 KB); 6 MB of base64 (~4.5 MB of image) is the ceiling.
+ */
+export const scanSchema = z.object({
+  image: z.string().min(1000).max(6_000_000).regex(/^[A-Za-z0-9+/=\s]+$/, 'not base64'),
+  mime: z.enum(BOARD_MIME).optional(),
 })
 
 export const resultsQuerySchema = z.object({

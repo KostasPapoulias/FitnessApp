@@ -77,6 +77,14 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SomaTrack opens your photos so you can pick a picture of the WOD board, and reads the workout from it.",
+          "cameraPermission": "SomaTrack uses the camera to take a picture of the WOD board, and reads the workout from it.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

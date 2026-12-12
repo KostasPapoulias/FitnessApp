@@ -23,6 +23,9 @@ export type WodFormat = (typeof WOD_FORMATS)[number]
 export const WOD_SOURCES = ['manual', 'photo', 'coach'] as const
 export const WOD_MODES = ['live', 'logged'] as const
 
+/** Board photo formats the scan accepts */
+export const BOARD_MIME = ['image/jpeg', 'image/png'] as const
+
 /** The lifting log's five feels, so a WOD rates the same way */
 export const WOD_FEELS = ['easy', 'good', 'solid', 'hard', 'max'] as const
 export type WodFeel = (typeof WOD_FEELS)[number]
@@ -328,9 +331,31 @@ export const ALIAS_TARGETS = [...new Set(Object.values(ALIASES))]
  * line, part of the WOD but not of fatigue.
  */
 export function matchMovement<E>(name: string, byKey: Map<string, E>): E | null {
-  const key = movementKey(name)
-  const alias = ALIAS_BY_KEY.get(key)
-  return (alias ? byKey.get(movementKey(alias)) : undefined) ?? byKey.get(key) ?? null
+  const lookup = (written: string) => {
+    const key = movementKey(written)
+    if (!key) return null
+    const alias = ALIAS_BY_KEY.get(key)
+    return (alias ? byKey.get(movementKey(alias)) : undefined) ?? byKey.get(key) ?? null
+  }
+  // As written; then without the unit words a board adds ("Cal Bike", "Row (m)");
+  // then the first word alone, for shorthand plus a plain word ("C2B pull-ups")
+  const plain = stripUnitWords(name)
+  return lookup(name) ?? lookup(plain) ?? lookup(plain.split(/\s+/)[0] ?? '')
+}
+
+/** "Cal Bike" → "Bike", "Row (m)" → "Row", "Calorie Row" → "Row" */
+const UNIT_WORDS = /\b(cals?|calories|calorie|metres|meters|m)\b|\(.*?\)/gi
+export const stripUnitWords = (name: string) => name.replace(UNIT_WORDS, ' ').replace(/\s+/g, ' ').trim()
+
+/** The written name counts calories ("Cal Bike", "Calorie Row") */
+export const namesCalories = (name: string) => /\b(cals?|calories|calorie)\b/i.test(name)
+
+/** "43/29", "60/40 kg", "9/6kg": men's / women's load; null if it isn't one */
+export function loadPair(text: string): { men: number; women: number } | null {
+  const m = text.trim().match(/^@?\s*(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)\s*(kg|kgs)?$/i)
+  if (!m) return null
+  const [men, women] = [Number(m[1].replace(',', '.')), Number(m[2].replace(',', '.'))]
+  return men > 0 && women > 0 && men < 500 ? { men, women } : null
 }
 
 /** A score in words, for the coach: "4:05", "17 rounds + 2 reps", "capped at 2 rounds + 5 reps" */

@@ -1790,6 +1790,19 @@ export const en = {
   'wodCard.runningBody': 'Opening this one ends the one on the clock without saving it.',
   'wodCard.replace': 'Open this one',
   'wod.coachAsk': 'Write me a WOD for today, based on how recovered I am and my recent WODs.',
+  'wod.scanTitle': 'Board photo',
+  'wod.scanTake': 'Take a photo',
+  'wod.scanChoose': 'Choose from photos',
+  'wod.scanTips': 'Get the whole board in, straight on and in focus.',
+  'wod.scanReading': 'Reading the board…',
+  'wod.scanPick': '{n} workouts on the board. Pick one:',
+  'wod.scanUnmatched': 'Kept as text: {names}',
+  'wod.scanAgain': 'Try another photo',
+  'wod.scanFailed': 'Could not read that photo.',
+  'wod.scanCheck': 'Read from your photo. Check the reps, loads and timing before you start.',
+  'wod.cameraOffTitle': 'Camera is off for SomaTrack',
+  'wod.cameraOffBody': 'Turn on Camera for SomaTrack in Settings to photograph the board, or choose a photo you already took.',
+  'wod.openSettings': 'Open Settings',
 } as const
 
 export type MessageKey = keyof typeof en

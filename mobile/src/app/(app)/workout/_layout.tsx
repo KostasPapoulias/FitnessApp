@@ -30,6 +30,7 @@ import { useThemeColors } from '../../../theme/useThemeColors'
  *   wod          the WOD home: new, yours, benchmarks, recent results
  *   wod-build    build one / look it over: format, timing, movements; Start live or Log result
  *   wod-pick     add a movement: the whole catalogue, or a text line (modal)
+ *   wod-scan     a photo of the board being read; one WOD → the builder, several → pick one
  *   wod-live     the clock (countdown, then the format's clock), kept awake
  *   wod-result   the score, feel, Rx / scaled; saved as a finished session
  *
@@ -100,6 +101,7 @@ export default function WorkoutStack() {
       <Stack.Screen name="wod" options={{ title: t('wod.title'), headerLargeTitle: true }} />
       <Stack.Screen name="wod-build" options={{ title: t('wod.new') }} />
       <Stack.Screen name="wod-pick" options={{ title: t('wod.addMovement'), presentation: 'modal' }} />
+      <Stack.Screen name="wod-scan" options={{ title: t('wod.scanTitle') }} />
       <Stack.Screen name="wod-live" options={{ headerShown: false, gestureEnabled: false }} />
       <Stack.Screen name="wod-result" options={{ title: t('wod.yourScore'), gestureEnabled: false }} />
       <Stack.Screen name="plan" options={{ title: t('plan.title') }} />

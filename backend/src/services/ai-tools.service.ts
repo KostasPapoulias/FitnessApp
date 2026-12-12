@@ -12,7 +12,7 @@ import { readableMaxes } from './ai-focus.service'
 import { WodError, benchmarkFor, prepareWod, saveWod, wodHistoryForCoach } from './wod-records.service'
 import { WOD_FORMATS, type WodSpec } from './wod.service'
 import { BENCHMARKS } from './wod-benchmarks'
-import { wodSpecSchema } from '../schemas/wod.schema'
+import { specFromLoose } from './wod-input'
 import { focusOf } from '../lib/trainingFocus'
 
 /**
@@ -909,33 +909,6 @@ const wodCardLines = (card: WodCard): string[] => [
       .filter(Boolean).join(' ')),
 ]
 
-/** The tool's flat arguments → a WodSpec (validated by the shared schema) */
-const wodSpecFromArgs = (args: Record<string, any>): WodSpec => {
-  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
-  const raw = {
-    format: args.format,
-    capSec: num(args.timeCapMinutes) != null ? Math.round(num(args.timeCapMinutes)! * 60) : undefined,
-    rounds: num(args.rounds),
-    scheme: Array.isArray(args.repScheme) && args.repScheme.length ? args.repScheme : undefined,
-    intervalSec: num(args.intervalSeconds),
-    workSec: num(args.workSeconds),
-    restSec: num(args.restSeconds),
-    alternate: typeof args.alternate === 'boolean' ? args.alternate : undefined,
-    movements: Array.isArray(args.movements) ? args.movements.map((m: any) => ({
-      exerciseId: typeof m?.exerciseId === 'string' ? m.exerciseId : null,
-      name: String(m?.name ?? '').trim(),
-      reps: num(m?.reps), weightKg: num(m?.weightKg), distanceM: num(m?.distanceM),
-      calories: num(m?.calories), note: typeof m?.note === 'string' ? m.note : undefined,
-    })) : [],
-  }
-  const parsed = wodSpecSchema.safeParse(raw)
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0]
-    throw new WodError(`${issue.path.join('.') || 'WOD'}: ${issue.message}`)
-  }
-  return parsed.data as WodSpec
-}
-
 /** A drafted workout's card: one line per movement, summarised by its first set. */
 const workoutCardLines = (exercises: TemplateExerciseInput[], nameById: Map<string, string>) =>
   exercises.map(exercise => {
@@ -1029,7 +1002,7 @@ export const createProposal = async (
       }
       const { spec, unmatched } = benchmark
         ? { spec: benchmark.spec, unmatched: [] as string[] }
-        : await prepareWod(userId, wodSpecFromArgs(args))
+        : await prepareWod(userId, specFromLoose(args))
 
       const card: WodCard = {
         name: String(args.name ?? '').trim().slice(0, 120) || benchmark?.name || 'WOD',

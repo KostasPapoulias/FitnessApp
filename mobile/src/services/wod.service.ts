@@ -32,6 +32,13 @@ export interface LoggedWod {
   isBest: boolean
 }
 
+/** One WOD read off a board photo. `unmatched`: names kept as text (no catalogue match) */
+export interface ScannedWod {
+  name: string | null
+  spec: WodSpec
+  unmatched: string[]
+}
+
 /** The /api/wods endpoints (backend/src/routes/wod.routes.ts) */
 export const wodService = {
   /** Your WODs and the benchmarks, each with your best; the latest results */
@@ -50,6 +57,13 @@ export const wodService = {
 
   /** A done WOD: the server saves a finished session, its score and the work for fatigue */
   logResult: async (body: LogWodInput): Promise<LoggedWod> => (await api.post('/wods/results', body)).data.data,
+
+  /**
+   * A photo of the board (JPEG base64) → the WOD(s) on it, nothing saved.
+   * A vision model reads it, so it gets a longer timeout than other calls.
+   */
+  scanBoard: async (image: string): Promise<ScannedWod[]> =>
+    (await api.post('/wods/scan', { image, mime: 'image/jpeg' }, { timeout: 90_000 })).data.data.wods,
 
   /** Every result of one saved WOD or benchmark, newest first */
   getResults: async (by: { wodId?: string; benchmark?: string }): Promise<{ results: WodResult[]; bestId: string | null }> =>

@@ -7,13 +7,17 @@ import { log } from './logger'
  */
 
 /** Free and self-hosted presets. Anything else works through AI_BASE_URL. */
-const PRESETS: Record<string, { baseURL: string; keyEnv: string; defaultModel: string }> = {
+const PRESETS: Record<string, { baseURL: string; keyEnv: string; defaultModel: string; visionModel?: string }> = {
   nvidia: {
     baseURL: 'https://integrate.api.nvidia.com/v1',
     keyEnv: 'NVIDIA_API_KEY',
     // Nemotron Super fails on tool calls on this host; re-run
     // `scripts/compare-ai-models.ts` before changing this.
     defaultModel: 'nvidia/nemotron-3-ultra-550b-a55b',
+    // Reads WOD whiteboard photos (the coach's model is text-only). Picked
+    // 2026-12-12 against kimi-k3.1-pro, nemotron-3-nano-omni and gemma-3:
+    // the only one that read both test boards right, in 3–7 s.
+    visionModel: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
   },
   groq: {
     baseURL: 'https://api.groq.com/openai/v1',
@@ -40,6 +44,8 @@ export interface AiProviderConfig {
   model: string
   /** Model used for the cheap background planner. Falls back to `model`. */
   plannerModel: string
+  /** Model that reads images (the WOD board photo); null when none is set */
+  visionModel: string | null
 }
 
 export class AiNotConfiguredError extends Error {
@@ -110,6 +116,7 @@ export const resolveAiProvider = (): AiProviderConfig => {
     apiKey,
     model,
     plannerModel,
+    visionModel: firstNonEmpty(process.env.AI_VISION_MODEL, active?.visionModel)?.replace(/^models\//, '') ?? null,
   }
 }
 

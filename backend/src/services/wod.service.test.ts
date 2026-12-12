@@ -35,6 +35,8 @@ test('movement names match the way boxes write them', () => {
     ['Air Bike', 'Assault Bike'], ['Echo bike', 'Assault Bike'], ['row', 'Rowing'], ['Wall balls', 'Wall Ball'],
     ['DUs', 'Double Under'], ['thrusters', 'Barbell Thruster'], ['HSPU', 'Handstand Push-Up'], ['Burpees', 'Burpee'],
     ['OHS', 'Barbell Overhead Squat'], ['squats', 'Air Squat'], ['Sandbag carry', null],
+    ['C2B pull-ups', 'Chest-to-Bar Pull-Up'], ['Cal Bike', 'Assault Bike'], ['Calorie Row', 'Rowing'],
+    ['Row (m)', 'Rowing'], ['T2B strict', 'Toes-to-Bar'], ['Yoke carry', null],
   ]
   for (const [written, expected] of cases) assert.equal(matchMovement(written, byKey), expected, written)
 })

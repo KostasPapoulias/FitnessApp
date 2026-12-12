@@ -1,9 +1,10 @@
 import { router, useFocusEffect } from 'expo-router'
-import { type ReactNode, useCallback, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ActivityIndicator, Alert, Pressable, RefreshControl, Text, View } from 'react-native'
 import { FeelChip } from '../../../components/lifting/bits'
-import { ChevronRightIcon, PlusIcon, SparkleIcon, TrophyIcon } from '../../../components/icons'
+import { CameraIcon, ChevronRightIcon, PlusIcon, SparkleIcon, TrophyIcon } from '../../../components/icons'
 import { Screen } from '../../../components/Screen'
+import { startBoardScan } from '../../../components/wod/boardScan'
 import { FormatTag, scoreText, SectionTitle, specLine } from '../../../components/wod/bits'
 import { useT } from '../../../i18n'
 import { localDay } from '../../../lib/liftLog'
@@ -93,7 +94,7 @@ export default function WodHome() {
           <Text className="text-xs text-black/70">{t('wod.newSub')}</Text>
         </View>
       </Pressable>
-      {/* The coach writes one (its card opens it here); a photo of the board is next */}
+      {/* The coach writes one (its card opens it here), or it's read off a photo of the board */}
       <View className="mt-2.5 flex-row gap-2.5">
         <Pressable
           onPress={() => router.push({ pathname: '/ai/[threadId]', params: { threadId: 'new', ask: t('wod.coachAsk') } })}
@@ -102,7 +103,14 @@ export default function WodHome() {
           <SparkleIcon className="h-4 w-4 text-brand-teal" />
           <Text className="flex-1 text-xs font-semibold text-dark-100" numberOfLines={1}>{t('wod.fromCoach')}</Text>
         </Pressable>
-        <Soon label={t('wod.fromPhoto')} />
+        <Pressable
+          onPress={() => startBoardScan(t)}
+          accessibilityRole="button"
+          className="flex-1 flex-row items-center gap-2 rounded-card border border-dark-600 bg-dark-800 px-3 py-2.5 active:opacity-70"
+        >
+          <CameraIcon className="h-4 w-4 text-brand-teal" />
+          <Text className="flex-1 text-xs font-semibold text-dark-100" numberOfLines={1}>{t('wod.fromPhoto')}</Text>
+        </Pressable>
       </View>
 
       {!library && !error && <ActivityIndicator className="mt-10" color={teal} />}
@@ -209,16 +217,5 @@ function RecentRow({ result: r, first }: { result: WodResult; first: boolean }) 
         {scoreText(r, t)}
       </Text>
     </Pressable>
-  )
-}
-
-function Soon({ label, icon }: { label: string; icon?: ReactNode }) {
-  const { t } = useT()
-  return (
-    <View className="flex-1 flex-row items-center gap-2 rounded-card border border-dark-600 bg-dark-800 px-3 py-2.5 opacity-60">
-      {icon}
-      <Text className="flex-1 text-xs font-semibold text-dark-200" numberOfLines={1}>{label}</Text>
-      <Text className="rounded-badge bg-dark-700 px-1.5 py-0.5 text-[9px] font-bold text-dark-300">{t('start.soon')}</Text>
-    </View>
   )
 }

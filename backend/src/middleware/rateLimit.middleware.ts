@@ -57,6 +57,15 @@ export const exportLimiter = rateLimit({
   message: json('Export limit reached. Try again in a few minutes.'),
 })
 
+/** Board photos: each one is a vision-model call. A session's worth of retakes, not a scraper. */
+export const scanLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: json('Too many photos for now. Try again later.'),
+})
+
 /** Backstop for every other request; well above normal use. */
 export const apiLimiter = rateLimit({
   windowMs: 60 * 1000,

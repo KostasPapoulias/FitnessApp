@@ -1,8 +1,9 @@
 import { Router } from 'express'
 import { verifyToken } from '../middleware/auth.middleware'
 import {
-  getLibraryHandler, getResultsHandler, postResult, postWod, putWod, removeWod,
+  getLibraryHandler, getResultsHandler, postResult, postScan, postWod, putWod, removeWod,
 } from '../controllers/wod.controller'
+import { scanLimiter } from '../middleware/rateLimit.middleware'
 
 const router = Router()
 
@@ -30,6 +31,14 @@ router.get('/results', getResultsHandler)
  * @returns { result, previousBest, isBest }
  */
 router.post('/results', postResult)
+
+/**
+ * @route POST /api/wods/scan
+ * @protected
+ * @body { image: base64 JPEG/PNG, mime? } (server.ts gives this path a bigger body limit)
+ * @returns { wods: [{ name, spec, unmatched }] } read from a photo of the board; nothing saved
+ */
+router.post('/scan', scanLimiter, postScan)
 
 /**
  * @route POST /api/wods

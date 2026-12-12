@@ -66,6 +66,9 @@ app.use(cors({
     ? 'https://somatrack.netlify.app'
     : ['http://localhost:3000', 'http://localhost:5173']
 }));
+// A board photo is a few hundred KB of base64; everything else stays at the
+// 100 KB default. First, so this parser reads the body and the next skips it.
+app.use('/api/wods/scan', express.json({ limit: '6mb' }));
 app.use(express.json());
 
 // Exercise animations (public/exercises/<stem>.gif). Outside /api so they can

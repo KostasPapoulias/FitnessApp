@@ -2,7 +2,10 @@ import { Response } from 'express'
 import { AuthRequest } from '../server'
 import { log } from '../lib/logger'
 import { parseBody, parseQuery } from '../lib/validate'
-import { logResultSchema, resultsQuerySchema, saveWodSchema } from '../schemas/wod.schema'
+import { AiNotConfiguredError } from '../lib/aiProvider'
+import { logResultSchema, resultsQuerySchema, saveWodSchema, scanSchema } from '../schemas/wod.schema'
+import { AiBudgetError } from '../services/ai-budget.service'
+import { scanBoard, SCAN_MESSAGES, WodScanError } from '../services/wod-scan.service'
 import { deleteWod, getLibrary, getResults, logResult, saveWod, updateWod, WodError } from '../services/wod-records.service'
 
 /** A WodError is the athlete's input (400, its message shown); anything else is ours (500) */
@@ -73,6 +76,35 @@ export const postResult = async (req: AuthRequest, res: Response) => {
     res.status(201).json({ success: true, data })
   } catch (error) {
     fail(res, error, 'postResult')
+  }
+}
+
+/**
+ * POST /api/wods/scan — a photo of the board → the WOD(s) on it, for the
+ * athlete to check in the builder. Nothing is saved.
+ */
+export const postScan = async (req: AuthRequest, res: Response) => {
+  try {
+    const body = parseBody(scanSchema, req.body, res)
+    if (!body) return
+    const data = await scanBoard(req.userId!, { base64: body.image.replace(/\s+/g, ''), mime: body.mime ?? 'image/jpeg' })
+    res.json({ success: true, data })
+  } catch (error) {
+    if (error instanceof WodScanError) {
+      // Nothing on the photo: the athlete retakes it. Not set up: 503
+      res.status(error.code === 'not_available' ? 503 : 422).json({ success: false, error: error.message, code: error.code })
+      return
+    }
+    if (error instanceof AiBudgetError) {
+      res.status(429).set('Retry-After', String(error.retryAfterSeconds))
+        .json({ success: false, error: error.message, retryAfter: error.retryAfterSeconds })
+      return
+    }
+    if (error instanceof AiNotConfiguredError) {
+      res.status(503).json({ success: false, error: SCAN_MESSAGES.notAvailable, code: 'not_available' })
+      return
+    }
+    fail(res, error, 'postScan')
   }
 }
 

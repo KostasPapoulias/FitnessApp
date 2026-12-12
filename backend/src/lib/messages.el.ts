@@ -62,6 +62,10 @@ export const EL_MESSAGES: Record<string, string> = {
   'This WOD needs the rounds completed.': 'Αυτό το WOD χρειάζεται τους γύρους που ολοκληρώθηκαν.',
   'An exercise in this WOD was not found.': 'Μια άσκηση αυτού του WOD δεν βρέθηκε.',
   'That WOD was not found.': 'Αυτό το WOD δεν βρέθηκε.',
+  'Reading board photos is not set up on this server.': 'Η ανάγνωση φωτογραφιών πίνακα δεν είναι διαθέσιμη σε αυτόν τον διακομιστή.',
+  'Could not read that photo. Try again in a moment.': 'Η φωτογραφία δεν διαβάστηκε. Δοκίμασε ξανά σε λίγο.',
+  'No WOD found on that photo. Try again with the whole board in view, straight on and in focus.': 'Δεν βρέθηκε WOD στη φωτογραφία. Δοκίμασε ξανά με όλο τον πίνακα στο κάδρο, από μπροστά και καθαρά.',
+  'Too many photos for now. Try again later.': 'Πολλές φωτογραφίες για τώρα. Δοκίμασε ξανά αργότερα.',
 
   // PIN
   'Incorrect PIN.': 'Λάθος PIN.',

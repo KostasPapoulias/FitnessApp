@@ -88,6 +88,12 @@ export default function WodBuild() {
         keyboardShouldPersistTaps="handled"
         bottomOffset={24}
       >
+        {/* Read by a model off a photo: it can misread a number */}
+        {draft.source === 'photo' && !draft.edited && (
+          <Text className="mb-3 rounded-btn border border-brand-teal/40 bg-brand-teal/10 px-3 py-2 text-xs leading-relaxed text-dark-100">
+            {t('wod.scanCheck')}
+          </Text>
+        )}
         {draft.benchmark ? (
           <Text className="text-xs leading-relaxed text-dark-300">{t('wod.benchmarkNote')}</Text>
         ) : (
