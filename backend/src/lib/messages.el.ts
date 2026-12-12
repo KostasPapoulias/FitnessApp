@@ -54,6 +54,15 @@ export const EL_MESSAGES: Record<string, string> = {
     'Ο κωδικός άλλαξε. Συνδέσου με τον καινούριο.',
   'Could not reset the password.': 'Δεν έγινε επαναφορά του κωδικού.',
 
+  // WODs
+  'A WOD needs at least one movement.': 'Ένα WOD χρειάζεται τουλάχιστον μία κίνηση.',
+  'An AMRAP needs a time cap.': 'Ένα AMRAP χρειάζεται χρονικό όριο.',
+  'An EMOM needs a number of intervals.': 'Ένα EMOM χρειάζεται αριθμό διαστημάτων.',
+  'A finished for-time WOD needs its time.': 'Ένα ολοκληρωμένο for time WOD χρειάζεται τον χρόνο του.',
+  'This WOD needs the rounds completed.': 'Αυτό το WOD χρειάζεται τους γύρους που ολοκληρώθηκαν.',
+  'An exercise in this WOD was not found.': 'Μια άσκηση αυτού του WOD δεν βρέθηκε.',
+  'That WOD was not found.': 'Αυτό το WOD δεν βρέθηκε.',
+
   // PIN
   'Incorrect PIN.': 'Λάθος PIN.',
   'No PIN is set.': 'Δεν έχει οριστεί PIN.',

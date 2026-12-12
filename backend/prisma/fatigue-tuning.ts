@@ -249,6 +249,10 @@ export const REFERENCE_SPEED_KMH: Record<string, number> = {
   'Short Stride Run': 8.5,        // deliberately shorter stride: recovery pace
   'Walking': 5,                     // outdoors, on the flat
   'Walking On Incline Treadmill': 5,
+  // Machine distance at a steady metcon pace (2:00 / 500 m on the rower)
+  'Rowing': 15,
+  'Ski Erg': 13,
+  'Assault Bike': 28,
 }
 
 // What measures a cardio movement's work, which decides the run screen:
@@ -269,6 +273,9 @@ export const CARDIO_TRACKING: Record<string, 'gps' | 'machine' | 'reps'> = {
   'Stationary Bike Walk': 'machine',
   'Walk Elliptical Cross Trainer': 'machine',
   'Walking On Incline Treadmill': 'machine',
+  'Rowing': 'machine',
+  'Ski Erg': 'machine',
+  'Assault Bike': 'machine',
 
   // No distance at any effort, so counted. Unlisted defaults to 'gps', so these must be listed.
   'Jump Rope': 'reps',

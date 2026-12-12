@@ -27,6 +27,7 @@ import templateRoutes from './routes/template.routes';
 import settingsRoutes from './routes/settings.routes';
 import progressRoutes from './routes/progress.routes';
 import weightliftingRoutes from './routes/weightlifting.routes';
+import wodRoutes from './routes/wod.routes';
 import clientErrorRoutes from './routes/clientError.routes';
 import { startNotificationScheduler } from './lib/notificationScheduler';
 import { startSessionSweeper } from './lib/sessionSweeper';
@@ -114,6 +115,7 @@ app.use('/api/security', securityRoutes);
 app.use('/api/config', configRoutes);
 app.use('/api/templates', templateRoutes);
 app.use('/api/weightlifting', weightliftingRoutes);
+app.use('/api/wods', wodRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/progress', progressRoutes);
 // Crash reports from the frontend error boundary

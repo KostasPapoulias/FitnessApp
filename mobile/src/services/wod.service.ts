@@ -1,0 +1,55 @@
+import api from './api'
+import type { Feel } from '../lib/weightlifting'
+import type { SavedWod, WodLibrary, WodResult, WodSpec } from '../lib/wod'
+
+export interface LogWodInput {
+  wodId?: string | null
+  benchmark?: string | null
+  name: string
+  spec: WodSpec
+  mode: 'live' | 'logged'
+  /** When it started (ISO) */
+  dateTime: string
+  /** How long it took, whatever the score */
+  durationSec: number
+  timeSec?: number | null
+  rounds?: number | null
+  reps?: number | null
+  finished?: boolean
+  scaled?: boolean
+  feel?: Feel | null
+  notes?: string | null
+  /** Also keep a new WOD in "My WODs" */
+  save?: boolean
+}
+
+export interface LoggedWod {
+  result: WodResult
+  /** The best before this one, if it was done before */
+  previousBest: WodResult | null
+  isBest: boolean
+}
+
+/** The /api/wods endpoints (backend/src/routes/wod.routes.ts) */
+export const wodService = {
+  /** Your WODs and the benchmarks, each with your best; the latest results */
+  getLibrary: async (): Promise<WodLibrary> => (await api.get('/wods')).data.data,
+
+  save: async (body: { name: string; spec: WodSpec; source?: SavedWod['source'] }): Promise<SavedWod> =>
+    (await api.post('/wods', body)).data.data,
+
+  update: async (id: string, body: { name: string; spec: WodSpec }): Promise<SavedWod> =>
+    (await api.put(`/wods/${id}`, body)).data.data,
+
+  /** Its results stay in history */
+  remove: async (id: string): Promise<void> => {
+    await api.delete(`/wods/${id}`)
+  },
+
+  /** A done WOD: the server saves a finished session, its score and the work for fatigue */
+  logResult: async (body: LogWodInput): Promise<LoggedWod> => (await api.post('/wods/results', body)).data.data,
+
+  /** Every result of one saved WOD or benchmark, newest first */
+  getResults: async (by: { wodId?: string; benchmark?: string }): Promise<{ results: WodResult[]; bestId: string | null }> =>
+    (await api.get('/wods/results', { params: by })).data.data,
+}

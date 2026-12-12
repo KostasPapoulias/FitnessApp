@@ -1,6 +1,6 @@
 import { Link, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
-import { Text, TextInputInstance } from "react-native";
+import { Pressable, Text, TextInputInstance } from "react-native";
 import { AuthForm } from "../../components/AuthForm";
 import { Button } from "../../components/Button";
 import { TextField } from "../../components/TextField";
@@ -76,8 +76,10 @@ export default function Login() {
         onSubmitEditing={handleSubmit}
       />
 
-      <Link href="/forgot-password" className="self-end text-sm font-semibold text-brand-teal">
-        {t("login.forgot")}
+      <Link href="/forgot-password" asChild>
+        <Pressable className="self-end active:opacity-70">
+          <Text className="text-sm font-semibold text-brand-teal">{t("login.forgot")}</Text>
+        </Pressable>
       </Link>
 
       {error ? <Text className="text-sm text-brand-red">{error}</Text> : null}

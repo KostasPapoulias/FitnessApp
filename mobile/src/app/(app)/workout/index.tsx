@@ -17,7 +17,7 @@ import { useThemeColors } from '../../../theme/useThemeColors'
  * dictionary keys. `next` is where the button goes; types without one aren't
  * ported yet.
  */
-const MODALITIES: { api: string; label: MessageKey; desc: MessageKey; cta?: MessageKey; next?: '/workout/browse' | '/workout/lifts' }[] = [
+const MODALITIES: { api: string; label: MessageKey; desc: MessageKey; cta?: MessageKey; next?: '/workout/browse' | '/workout/lifts' | '/workout/wod' }[] = [
   { api: 'Strength', label: 'modality.strength', desc: 'modality.strengthDesc', cta: 'modality.strengthCta', next: '/workout/browse' },
   {
     api: 'Weightlifting', label: 'modality.weightlifting', desc: 'modality.weightliftingDesc',
@@ -26,14 +26,14 @@ const MODALITIES: { api: string; label: MessageKey; desc: MessageKey; cta?: Mess
   { api: 'Calisthenics', label: 'modality.calisthenics', desc: 'modality.calisthenicsDesc' },
   { api: 'Cardio', label: 'modality.cardio', desc: 'modality.cardioDesc' },
   { api: 'Mobility', label: 'modality.mobility', desc: 'modality.mobilityDesc' },
-  { api: 'WOD', label: 'modality.wod', desc: 'modality.wodDesc' },
+  { api: 'WOD', label: 'modality.wod', desc: 'modality.wodDesc', cta: 'modality.wodCta', next: '/workout/wod' },
 ]
 
 /**
  * Start: what kind of training, the workout preferences, and (first) any
  * workout that was started and never finished.
  *
- * Strength and weightlifting are wired up on mobile so far; the other types
+ * Strength, weightlifting and WODs are wired up on mobile so far; the other types
  * are listed so the screen already has its final shape, marked "Soon".
  *
  * Your training focus (lib/trainingFocus.ts) comes first and is selected

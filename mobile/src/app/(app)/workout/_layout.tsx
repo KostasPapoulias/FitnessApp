@@ -26,6 +26,13 @@ import { useThemeColors } from '../../../theme/useThemeColors'
  *   wl-insights  technique vs strength, comfort zone, misses
  *   wl-meet      a mock meet: 3 + 3 attempts on the competition clock
  *
+ * WODs (one score, not sets; live or logged after):
+ *   wod          the WOD home: new, yours, benchmarks, recent results
+ *   wod-build    build one / look it over: format, timing, movements; Start live or Log result
+ *   wod-pick     add a movement: the whole catalogue, or a text line (modal)
+ *   wod-live     the clock (countdown, then the format's clock), kept awake
+ *   wod-result   the score, feel, Rx / scaled; saved as a finished session
+ *
  * Strength (live):
  *   plan      Plan Sets: reps, weight, RPE and rest per exercise
  *   active    the live workout (the rest timer is a state of this screen)
@@ -83,6 +90,11 @@ export default function WorkoutStack() {
       <Stack.Screen name="wl-chart" options={{ title: '', presentation: 'fullScreenModal', gestureEnabled: false }} />
       <Stack.Screen name="wl-insights" options={{ title: t('ins.title') }} />
       <Stack.Screen name="wl-meet" options={{ title: t('meet.title'), gestureEnabled: false }} />
+      <Stack.Screen name="wod" options={{ title: t('wod.title'), headerLargeTitle: true }} />
+      <Stack.Screen name="wod-build" options={{ title: t('wod.new') }} />
+      <Stack.Screen name="wod-pick" options={{ title: t('wod.addMovement'), presentation: 'modal' }} />
+      <Stack.Screen name="wod-live" options={{ headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen name="wod-result" options={{ title: t('wod.yourScore'), gestureEnabled: false }} />
       <Stack.Screen name="plan" options={{ title: t('plan.title') }} />
       <Stack.Screen name="active" options={{ headerShown: false, gestureEnabled: false }} />
       <Stack.Screen name="finish" options={{ headerShown: false, gestureEnabled: false }} />

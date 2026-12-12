@@ -5,12 +5,14 @@ import { useT } from '../../i18n'
 import { apiErrorMessage } from '../../lib/apiError'
 import { fatigueBand } from '../../lib/fatigueColors'
 import { fmtTime } from '../../lib/workout'
-import { DayDetail, DayExercise, DaySummary } from '../../services/calendar.service'
+import { DayDetail, DayExercise, DaySession, DaySummary } from '../../services/calendar.service'
 import { useAuthStore } from '../../store/useAuthStore'
 import { useCalendarStore } from '../../store/useCalendarStore'
 import { useThemeColors } from '../../theme/useThemeColors'
 import { ChevronLeftIcon, ChevronRightIcon, ModalityIcon, NoteIcon, TrashIcon } from '../icons'
 import { MuscleMap } from '../muscle/MuscleMap'
+import { FeelChip } from '../lifting/bits'
+import { FormatTag, scoreText } from '../wod/bits'
 
 /** The dot under a trained day: the session's intensity, in the app's status colours */
 const DOT: Record<DaySummary['intensity'], string> = {
@@ -227,7 +229,8 @@ function DayView({ date, day }: { date: string; day: DayDetail }) {
                 <TrashIcon className="h-4 w-4 text-dark-400" />
               </Pressable>
             </View>
-            {session.exercises.length === 0 && (
+            {session.wod && <WodScore wod={session.wod} />}
+            {session.exercises.length === 0 && !session.wod && (
               <View className="rounded-card border border-dark-600 bg-dark-800 p-4">
                 <Text className="text-sm text-dark-400">{t('calendar.noSets')}</Text>
               </View>
@@ -243,9 +246,36 @@ function DayView({ date, day }: { date: string; day: DayDetail }) {
   )
 }
 
-/** One exercise of the day: name, sets (or distance and pace), the note */
+/** A WOD session's score, above its movements */
+function WodScore({ wod }: { wod: NonNullable<DaySession['wod']> }) {
+  const { t } = useT()
+  return (
+    <View className="flex-row items-center gap-3 rounded-card border border-brand-teal/40 bg-brand-teal/10 p-4">
+      <View className="min-w-0 flex-1">
+        <View className="flex-row items-center gap-2">
+          <Text numberOfLines={1} className="shrink text-[15px] font-bold text-dark-100">{wod.name}</Text>
+          <FormatTag format={wod.format} />
+        </View>
+        <Text className="mt-0.5 text-xs text-dark-300">{wod.scaled ? t('wod.scaled') : t('wod.rx')}</Text>
+      </View>
+      {wod.feel && <FeelChip feel={wod.feel} />}
+      <Text className="text-xl font-extrabold text-dark-100" style={{ fontVariant: ['tabular-nums'] }}>{scoreText(wod, t)}</Text>
+    </View>
+  )
+}
+
+/** One exercise of the day: name, sets (or distance and pace, or a WOD movement's total), the note */
 function ExerciseRow({ exercise, onPress }: { exercise: DayExercise; onPress: () => void }) {
-  const { tn, num, intl } = useT()
+  const { t, tn, num, intl } = useT()
+  // A WOD movement is one row carrying reps per round × rounds
+  const wod = exercise.sets.find((s) => s.wod)?.wod
+  const wodLine = wod
+    ? [
+        wod.reps && wod.rounds ? `${Math.round(wod.reps * wod.rounds)} ${t('wod.unit.reps')}` : null,
+        wod.distance && wod.rounds ? `${Math.round(wod.distance * wod.rounds * 1000)} m` : null,
+        wod.weight ? `${num(wod.weight)} kg` : null,
+      ].filter(Boolean).join(' · ') || t('modality.wod')
+    : null
   const cardio = exercise.sets.filter((s) => s.cardio)
   const isCardio = cardio.length > 0
   const km = cardio.reduce((sum, s) => sum + (s.cardio?.distance ?? 0), 0)
@@ -256,14 +286,14 @@ function ExerciseRow({ exercise, onPress }: { exercise: DayExercise; onPress: ()
     <Pressable onPress={onPress} accessibilityRole="button" className="rounded-card border border-dark-600 bg-dark-800 active:opacity-70">
       <View className="flex-row items-center gap-3 p-4">
         <View className="h-10 w-10 items-center justify-center rounded-xl bg-dark-700">
-          <ModalityIcon modality={isCardio ? 'Cardio' : 'Strength'} className="h-5 w-5 text-brand-teal" />
+          <ModalityIcon modality={wod ? 'WOD' : isCardio ? 'Cardio' : 'Strength'} className="h-5 w-5 text-brand-teal" />
         </View>
         <View className="min-w-0 flex-1">
           <Text numberOfLines={1} className="text-sm font-semibold text-dark-100">{exercise.name}</Text>
           <Text className="mt-0.5 text-xs text-dark-400">
-            {isCardio
+            {wodLine ?? (isCardio
               ? `${num(km, 2)} km · ${fmtTime(sec)}${km > 0 && sec > 0 ? ` · ${fmtTime(sec / km)} /km` : ''}`
-              : `${tn('calendar.sets', exercise.sets.length)}${volume > 0 ? ` · ${Math.round(volume).toLocaleString(intl)} kg` : ''}`}
+              : `${tn('calendar.sets', exercise.sets.length)}${volume > 0 ? ` · ${Math.round(volume).toLocaleString(intl)} kg` : ''}`)}
           </Text>
         </View>
         <ChevronRightIcon className="h-4 w-4 text-dark-400" />

@@ -2095,6 +2095,74 @@ export const EXERCISES: Ex[] = [
     muscles: [['Shoulders', 0.85], ['Abs', 0.7], ['Triceps', 0.6]],
   },
 
+  // Box staples the benchmark WODs need (services/wod-benchmarks.ts)
+  {
+    name: 'Air Squat', modality: 'WOD', categories: ['Legs'],
+    equipment: ['Bodyweight'],
+    description: 'Feet about shoulder width, hips back and down until the crease is below the knee, then stand all the way up. No load, so the rep is only honest if the depth is: the first thing that goes when a set of a hundred gets long.',
+    muscles: [['Quadriceps', 0.7], ['Glutes', 0.6], ['Hamstrings', 0.3], ['Calves', 0.2]],
+  },
+  {
+    name: 'Sit-Up', modality: 'WOD', categories: ['Core'],
+    equipment: ['Yoga Mat'],
+    description: 'Butterfly or knees bent, usually over an AbMat. Touch the floor behind the head, sit up and touch the feet. Most of the work is the hip flexors after the first few dozen, which is why long sets hurt more in the front of the hips than in the abs.',
+    muscles: [['Abs', 0.8], ['Obliques', 0.4]],
+  },
+  {
+    name: 'Chest-to-Bar Pull-Up', modality: 'WOD', categories: ['Back'],
+    equipment: ['Pull-up Bar'],
+    description: 'A pull-up that finishes with the chest touching the bar, not just the chin over it. Kipping or butterfly in a metcon; the extra range makes them noticeably harder than a standard pull-up once the set gets long.',
+    muscles: [['Lats', 0.95], ['Back', 0.85], ['Biceps', 0.6], ['Forearms', 0.5]],
+  },
+  {
+    name: 'Bar Muscle-Up', modality: 'WOD', categories: ['Back'],
+    equipment: ['Pull-up Bar'],
+    description: 'A kip that pulls the hips to the bar and turns over into a support above it, then a press out. The turnover is timing more than strength; failed reps cost more energy than finished ones.',
+    muscles: [['Lats', 0.9], ['Triceps', 0.7], ['Chest', 0.5], ['Shoulders', 0.5], ['Abs', 0.4]],
+  },
+  {
+    name: 'Rope Climb', modality: 'WOD', categories: ['Back'],
+    equipment: ['Bodyweight'],
+    description: 'Up a hanging rope to the target, usually 15 ft. A good foot lock lets the legs do the climbing and saves the grip; without one it becomes a pulling and forearm test, and the forearms fail first.',
+    muscles: [['Forearms', 0.85], ['Lats', 0.8], ['Biceps', 0.7], ['Back', 0.6], ['Abs', 0.3]],
+  },
+  {
+    name: 'Burpee Box Jump Over', modality: 'WOD', categories: ['Legs'],
+    equipment: ['Plyo Box'],
+    description: 'A burpee facing the box, then jump or step over it, and turn for the next one. The step-over is allowed and saves the legs on long sets.',
+    muscles: [['Quadriceps', 0.6], ['Glutes', 0.5], ['Chest', 0.4], ['Calves', 0.4], ['Shoulders', 0.3]],
+  },
+  {
+    name: 'Handstand Walk', modality: 'WOD', categories: ['Shoulders'],
+    equipment: ['Bodyweight'],
+    description: 'Walking on the hands, measured in metres or feet. Balance comes from the fingers and small shoulder shifts; the shoulders hold the whole bodyweight the entire time.',
+    muscles: [['Shoulders', 0.85], ['Triceps', 0.5], ['Abs', 0.5], ['Forearms', 0.4]],
+  },
+  {
+    name: 'Dumbbell Thruster', modality: 'WOD', categories: ['Legs'],
+    equipment: ['Dumbbell'],
+    description: 'Dumbbells at the shoulders, a front squat, and the drive out of the bottom carries them overhead in one motion. Harder to rack than a barbell, so breathing between reps is harder too.',
+    muscles: [['Quadriceps', 0.7], ['Shoulders', 0.7], ['Glutes', 0.5], ['Triceps', 0.4]],
+  },
+  {
+    name: 'Rowing', modality: 'Cardio', categories: ['Back'],
+    equipment: ['Rower'],
+    description: 'The rowing machine. Legs, then hips, then arms on the drive, and the reverse on the way back. Most of the power is the legs; pulling early with the arms is the usual leak.',
+    muscles: [['Quadriceps', 0.6], ['Back', 0.6], ['Lats', 0.5], ['Glutes', 0.5], ['Hamstrings', 0.4], ['Biceps', 0.3]],
+  },
+  {
+    name: 'Ski Erg', modality: 'Cardio', categories: ['Back'],
+    equipment: ['Machine'],
+    description: 'Pulling two handles down from overhead, hinging at the hips. The lats and triceps start it and the hinge finishes it; arms-only pulling burns out fast.',
+    muscles: [['Lats', 0.7], ['Abs', 0.6], ['Triceps', 0.5], ['Shoulders', 0.4], ['Glutes', 0.3]],
+  },
+  {
+    name: 'Assault Bike', modality: 'Cardio', categories: ['Legs'],
+    equipment: ['Bike'],
+    description: 'The fan bike: legs and arms together, and the harder you push the harder it pushes back. Usually scored in calories; few things raise the heart rate faster.',
+    muscles: [['Quadriceps', 0.7], ['Glutes', 0.5], ['Hamstrings', 0.4], ['Shoulders', 0.3], ['Calves', 0.3]],
+  },
+
   // ══════════════ MOBILITY ══════════════
   {
     name: 'Butterfly Yoga Pose', modality: 'Mobility', categories: ['Legs'],

@@ -39,6 +39,8 @@ model User {
   workoutTemplates      WorkoutTemplate[]
   scheduledWorkouts     ScheduledWorkout[]
   aiProposals           AiProposal[]
+  wods                  Wod[]
+  wodResults            WodResult[]
   passwordResets        PasswordResetToken[]
   favoriteExercises     FavoriteExercise[]
   liftRecords           LiftRecord[]
@@ -452,9 +454,71 @@ model WorkoutSession {
   workoutExercises WorkoutExercise[]
   fatigueLogs      MuscleFatigueLog[]
   scheduled        ScheduledWorkout?
+  // The WOD done in this session, with its score (its movements are SetWOD rows too)
+  wodResult        WodResult?
 
   @@index([userId, dateTime])
   @@index([templateId])
+}
+
+/// A WOD as written on the board, saved to do again: its format, timing and
+/// movements. Built by hand, read from a photo, or made by the coach. The
+/// benchmarks (Fran, Cindy…) are code, not rows (services/wod-benchmarks.ts).
+model Wod {
+  id        String      @id @default(uuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  /// 'amrap' | 'fortime' | 'emom' | 'intervals' | 'deathby'
+  format    String
+  /// The WodSpec: timing and movements, validated by schemas/wod.schema.ts
+  spec      Json
+  /// 'manual' | 'photo' | 'coach'
+  source    String      @default("manual")
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  results   WodResult[]
+
+  @@index([userId, updatedAt])
+}
+
+/// One WOD done, live or logged after: the score, how it felt, Rx or scaled.
+/// Fatigue doesn't read this: it reads the session's SetWOD rows, one per
+/// movement, written alongside.
+model WodResult {
+  id        String         @id @default(uuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String         @unique
+  session   WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// The saved WOD, if it was one; repeats of it compare against each other
+  wodId     String?
+  wod       Wod?           @relation(fields: [wodId], references: [id], onDelete: SetNull)
+  /// The benchmark's key ('fran', 'cindy'…), if it was one
+  benchmark String?
+  name      String
+  format    String
+  /// The WodSpec as it was done (the saved WOD may change later)
+  spec      Json
+  /// 'live' (timed in the app) | 'logged' (entered after)
+  mode      String
+  scaled    Boolean        @default(false)
+  /// 'easy' | 'good' | 'solid' | 'hard' | 'max', as in the lifting log
+  feel      String?
+  /// The score. For time, finished: timeSec. For time, capped, and AMRAP:
+  /// rounds + reps. EMOM, intervals, Death By: rounds = intervals done
+  /// (+ reps in the one that was failed).
+  timeSec   Int?
+  rounds    Int?
+  reps      Int?
+  /// For time only: false when the cap came first
+  finished  Boolean        @default(true)
+  notes     String?
+  createdAt DateTime       @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, wodId])
+  @@index([userId, benchmark])
 }
 
 model WorkoutExercise {

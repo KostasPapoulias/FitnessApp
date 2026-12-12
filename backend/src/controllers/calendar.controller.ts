@@ -211,7 +211,7 @@ export const getCalendarDay = async (req: AuthRequest, res: Response) => {
             },
             sets: {
               include: {
-                strength: true, cardio: true, calisthenics: true,
+                strength: true, cardio: true, calisthenics: true, wod: true,
                 // Summary only; the route and splits are fetched when the run is opened
                 runTrack: {
                   select: {
@@ -224,6 +224,13 @@ export const getCalendarDay = async (req: AuthRequest, res: Response) => {
             }
           },
           orderBy: { orderIndex: 'asc' }
+        },
+        // A WOD session's score (same query: relationJoins)
+        wodResult: {
+          select: {
+            name: true, format: true, timeSec: true, rounds: true, reps: true,
+            finished: true, scaled: true, feel: true, mode: true,
+          }
         }
       },
       orderBy: { dateTime: 'asc' }
@@ -290,6 +297,7 @@ export const getCalendarDay = async (req: AuthRequest, res: Response) => {
           totalVolume:  session.totalVolume,
           avgRpe:       session.avgRpe,
           notes:        session.notes,
+          wod:          session.wodResult,
           exercises: session.workoutExercises.map(we => ({
             // Needed to edit the note from the day view
             workoutExerciseId: we.id,
@@ -305,6 +313,7 @@ export const getCalendarDay = async (req: AuthRequest, res: Response) => {
               strength:  s.strength,
               cardio:    s.cardio,
               calisthenics: s.calisthenics,
+              wod:       s.wod,
               run:       s.runTrack,
             }))
           }))

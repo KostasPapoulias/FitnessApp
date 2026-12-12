@@ -1,4 +1,6 @@
 import api from './api'
+import type { Feel } from '../lib/weightlifting'
+import type { WodFormat } from '../lib/wod'
 
 /**
  * Ported from frontend/src/services/calendar.service.ts, with the response
@@ -24,6 +26,8 @@ export interface DaySet {
   strength: { reps: number; weight: number } | null
   cardio: { distance: number | null; time: number | null } | null
   calisthenics: { reps: number; addedWeight: number; time: number | null } | null
+  /** A WOD movement: reps per round × rounds is its total; every movement carries the WOD's clock */
+  wod?: { reps: number | null; rounds: number | null; weight: number | null; distance: number | null; time: number | null } | null
   /** A recorded run's summary (the route itself is fetched on its own) */
   run: { distanceM: number; durationSec: number; avgPaceSec: number; elevationGainM: number; source: string } | null
 }
@@ -44,6 +48,18 @@ export interface DaySession {
   totalVolume: number | null
   avgRpe: number | null
   notes: string | null
+  /** The score, when the session was a WOD */
+  wod?: {
+    name: string
+    format: WodFormat
+    timeSec: number | null
+    rounds: number | null
+    reps: number | null
+    finished: boolean
+    scaled: boolean
+    feel: Feel | null
+    mode: 'live' | 'logged'
+  } | null
   exercises: DayExercise[]
 }
 
