@@ -61,6 +61,16 @@ const reconcileLocale = (accountLanguage: unknown) => {
   if (isLocale(accountLanguage) && accountLanguage !== locale) setLocale(accountLanguage)
 }
 
+/** Resolves once the saved user has been read back from AsyncStorage */
+const authHydrated = () =>
+  new Promise<void>((resolve) => {
+    if (useAuthStore.persist.hasHydrated()) return resolve()
+    const unsubscribe = useAuthStore.persist.onFinishHydration(() => {
+      unsubscribe()
+      resolve()
+    })
+  })
+
 export const useAuthStore = create<AuthStore>()(
   persist(
     (set, get) => ({
@@ -70,15 +80,22 @@ export const useAuthStore = create<AuthStore>()(
       isBootstrapping: true,
 
       bootstrap: async () => {
-        const token = await loadToken()
-        if (!token) {
-          set({ isAuthenticated: false, isBootstrapping: false })
-          return
-        }
-        // Optimistic: show the app with the saved user while the server confirms
-        set({ isAuthenticated: true })
-        await get().fetchMe()
-      },
+        // Read the token (SecureStore) and the saved user (AsyncStorage) at the same time
+        const [token] = await Promise.all([loadToken(), authHydrated()])
+          if (!token) {
+            set({ isAuthenticated: false, isBootstrapping: false })
+            return
+          }
+          if (get().user) {
+            // Saved user: open the app now; the server confirms the token in the background
+            set({ isAuthenticated: true, isBootstrapping: false })
+            void get().fetchMe()
+            return
+          }
+          // No saved user yet (first launch after this update): wait for the server, as before
+          set({ isAuthenticated: true })
+          await get().fetchMe()
+        },
 
       // isLoading is cleared in `finally`, so a rejected attempt can be retried
       login: async (email, password) => {

@@ -23,6 +23,10 @@ interface CalendarStore {
   selectedDate: string | null
   day: DayDetail | null
   dayLoading: boolean
+  /** Days already fetched (null = a rest day), shown instantly when opened again */
+  dayCache: Record<string, DayDetail | null>
+  /** The month `days` belongs to, as 'YYYY-MM'. Until it matches, a missing day isn't proof of a rest day */
+  loadedMonth: string | null
   activity: ActivityData | null
   muscles: MusclesData | null
   error: boolean
@@ -55,17 +59,26 @@ const initial = () => ({
   activity: null,
   muscles: null,
   error: false,
+  dayCache: {},
+  loadedMonth: null,
 })
 
 export const useCalendarStore = create<CalendarStore>((set, get) => {
   /** After an edit: the day and month changed, and so did fatigue (and the streak, for a deleted session) */
+  const putDay = (date: string, day: DayDetail | null) =>
+      set((s) => ({
+        dayCache: { ...s.dayCache, [date]: day },
+        ...(s.selectedDate === date ? { day, dayLoading: false } : {}),
+      }))
   const reloadAfterEdit = async () => {
     const { selectedDate, month, year } = get()
+    /** Remember a fetched day, and show it if it's still the selected one */
     const [day, days] = await Promise.all([
       selectedDate ? calendarService.getDay(selectedDate) : Promise.resolve(null),
       calendarService.getMonth(month, year),
     ])
-    set({ day, days })
+    set({ days })
+    if (selectedDate) putDay(selectedDate, day)
     void useFatigueStore.getState().fetchFatigue()
     calendarService.getActivity().then((activity) => set({ activity })).catch(() => {})
   }
@@ -78,7 +91,8 @@ export const useCalendarStore = create<CalendarStore>((set, get) => {
       try {
         const days = await calendarService.getMonth(month, year)
         // A quick ‹ › ‹ only keeps the answer for the month still on screen
-        if (get().month === month && get().year === year) set({ days, monthLoading: false })
+        if (get().month === month && get().year === year)
+          set({ days, monthLoading: false, loadedMonth: `${year}-${String(month).padStart(2, '0')}` })
       } catch {
         set({ monthLoading: false, error: true })
       }
@@ -90,7 +104,7 @@ export const useCalendarStore = create<CalendarStore>((set, get) => {
         get().showMonth(month, year),
         get().loadActivity(),
         selectedDate
-          ? calendarService.getDay(selectedDate).then((day) => get().selectedDate === selectedDate && set({ day })).catch(() => {})
+          ? calendarService.getDay(selectedDate).then((day) => putDay(selectedDate, day)).catch(() => {})
           : Promise.resolve(),
       ])
     },
@@ -102,12 +116,22 @@ export const useCalendarStore = create<CalendarStore>((set, get) => {
       }
       const [y, m] = date.split('-').map(Number)
       if (y !== get().year || m !== get().month) void get().showMonth(m, y)
-      set({ selectedDate: date, day: null, dayLoading: true })
+
+      // A rest day: the month grid already says there's nothing to fetch
+      const { loadedMonth, days, dayCache } = get()
+      if (loadedMonth === date.slice(0, 7) && !days[date]) {
+        set({ selectedDate: date, day: null, dayLoading: false })
+        return
+      }
+
+      // Opened before: show it now (no spinner), then refresh it quietly
+      const cached = dayCache[date]
+      set({ selectedDate: date, day: cached ?? null, dayLoading: cached === undefined })
       try {
-        const day = await calendarService.getDay(date)
-        if (get().selectedDate === date) set({ day, dayLoading: false })
+        putDay(date, await calendarService.getDay(date))
       } catch {
-        if (get().selectedDate === date) set({ dayLoading: false, error: true })
+        // Only an error if there was nothing to show; a failed quiet refresh keeps the cached day
+        if (get().selectedDate === date && cached === undefined) set({ dayLoading: false, error: true })
       }
     },
 
@@ -146,18 +170,17 @@ export const useCalendarStore = create<CalendarStore>((set, get) => {
       await workoutService.updateExerciseNotes(sessionId, workoutExerciseId, notes)
       // The server stores a cleared note as null
       const stored = notes.trim() || null
-      set((s) => ({
-        day: s.day && {
-          ...s.day,
-          sessions: s.day.sessions.map((session) =>
-            session.id !== sessionId ? session : {
-              ...session,
-              exercises: session.exercises.map((e) => (e.workoutExerciseId === workoutExerciseId ? { ...e, notes: stored } : e)),
-            }),
-        },
-      }))
+      const { selectedDate, day } = get()
+      if (!selectedDate || !day) return
+      putDay(selectedDate, {
+        ...day,
+        sessions: day.sessions.map((session) =>
+          session.id !== sessionId ? session : {
+            ...session,
+            exercises: session.exercises.map((e) => (e.workoutExerciseId === workoutExerciseId ? { ...e, notes: stored } : e)),
+          }),
+      })
     },
-
     reset: () => set(initial()),
   }
 })

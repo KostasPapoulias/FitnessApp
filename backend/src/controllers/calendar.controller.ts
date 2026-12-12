@@ -193,6 +193,7 @@ export const getCalendarDay = async (req: AuthRequest, res: Response) => {
     const dayEnd   = new Date(y, m - 1, d + 1)
 
     const sessions = await prisma.workoutSession.findMany({
+      relationLoadStrategy: 'join',
       where: {
         userId: req.userId!,
         dateTime: { gte: dayStart, lt: dayEnd },
@@ -237,12 +238,13 @@ export const getCalendarDay = async (req: AuthRequest, res: Response) => {
 
     // The day's body map: each muscle's last log from its sessions
     const fatigueLogs = await prisma.muscleFatigueLog.findMany({
+      relationLoadStrategy: 'join',
       where: {
         userId: req.userId!,
         workoutSessionId: { in: sessionIds }
       },
       include: { muscle: true },
-      orderBy: { createdAt: 'asc' }
+      orderBy: { createdAt: 'asc' },
     })
 
     const fatigueByMuscle = new Map<string, typeof fatigueLogs[number]>()
